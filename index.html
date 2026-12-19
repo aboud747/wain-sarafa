@@ -35,24 +35,25 @@
 </div>
 
 <div class="screen" id="start">
+  <div class="langs" data-noi18n><button data-l="ar">عربي</button><button data-l="ku">کوردی</button><button data-l="en">EN</button></div>
   <svg class="city" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <path class="rv" d="M-20 260 C 80 230, 120 330, 210 300 S 330 200, 420 250"/>
     <path class="rd b" d="M-10 420 L 410 360"/><path class="rd b" style="animation-delay:.3s" d="M140 -10 L 190 810"/>
     <path class="rd" style="animation-delay:.5s" d="M-10 120 L 410 170"/><path class="rd" style="animation-delay:.6s" d="M300 -10 L 260 810"/>
     <path class="rd" style="animation-delay:.7s" d="M-10 560 L 410 520"/><path class="rd" style="animation-delay:.8s" d="M60 -10 L 40 810"/>
     <path class="rd" style="animation-delay:.9s" d="M-10 690 L 410 650"/><path class="rd" style="animation-delay:1s" d="M360 -10 L 380 810"/>
-    <g class="cp" style="animation-delay:1.3s"><path d="M190 410 c-9 0-16 7-16 16 0 12 16 26 16 26s16-14 16-26c0-9-7-16-16-16z" fill="#fff" opacity=".9"/><circle cx="190" cy="426" r="6" fill="#0f5c4a"/></g>
-    <g class="cp" style="animation-delay:1.5s"><path d="M282 345 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#93b4ff" opacity=".85"/></g>
-    <g class="cp" style="animation-delay:1.65s"><path d="M70 540 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#ff9b9b" opacity=".85"/></g>
-    <g class="cp" style="animation-delay:1.8s"><path d="M330 620 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#c4a6ff" opacity=".85"/></g>
-    <g class="cp" style="animation-delay:1.95s"><path d="M110 150 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#a8ecd0" opacity=".85"/></g>
   </svg>
-  <div class="hero">
-    <div class="logo"><svg width="68" height="68" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dff3ea"/></linearGradient></defs>
-      <path d="M32 60S11 37 11 25a21 21 0 0 1 42 0c0 12-21 35-21 35z" fill="url(#lg)"/><circle cx="32" cy="25" r="12.5" fill="#0f5c4a"/>
-      <path d="M32 17.5v15M35.6 20.2c-.8-1-2.1-1.6-3.6-1.6-2.2 0-3.8 1.2-3.8 2.9 0 4 7.6 2.2 7.6 6.3 0 1.8-1.7 3-3.9 3-1.7 0-3.1-.7-3.9-1.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>
+  <div class="hero home">
+    <div class="scene" aria-hidden="true"><div class="plane">
+      <i class="rd h" style="top:38%"></i><i class="rd h t" style="top:72%"></i><i class="rd v" style="left:30%"></i><i class="rd v t" style="left:68%"></i><i class="rv2"></i>
+      <i class="blk" style="left:6%;top:8%;--h:26px"></i><i class="blk" style="left:40%;top:10%;--h:40px"></i><i class="blk" style="left:74%;top:6%;--h:18px"></i>
+      <i class="blk" style="left:8%;top:48%;--h:34px"></i><i class="blk" style="left:76%;top:46%;--h:46px"></i><i class="blk" style="left:42%;top:80%;--h:22px"></i><i class="blk" style="left:8%;top:80%;--h:30px"></i>
+      <span class="ring" style="--x:118px;--y:96px"></span>
+      <span class="b3 big" style="--c:var(--k-sarafa);--x:118px;--y:96px;--d:0s"><span class="bf"><span class="i" data-ic="sarafa" data-sz="26"></span></span><span class="bs"></span></span><span class="b3 " style="--c:var(--k-bank);--x:40px;--y:40px;--d:0.15s"><span class="bf"><span class="i" data-ic="bank" data-sz="20"></span></span><span class="bs"></span></span><span class="b3 " style="--c:var(--k-atm);--x:196px;--y:52px;--d:0.3s"><span class="bf"><span class="i" data-ic="atm" data-sz="20"></span></span><span class="bs"></span></span><span class="b3 " style="--c:var(--k-fuel);--x:58px;--y:168px;--d:0.45s"><span class="bf"><span class="i" data-ic="fuel" data-sz="20"></span></span><span class="bs"></span></span>
+    </div></div>
     <h1>وين الصرافة</h1>
-    <p>أقرب صرافة إلك على الخريطة</p>
+    <p>كل اللي تحتاجه قريب منك، على خريطة وحدة</p>
+    <div class="kinds"><span style="--c:#a8ecd0">صرافات</span><span style="--c:#93b4ff">مصارف</span><span style="--c:#c4a6ff">ATM</span><span style="--c:#ff9b9b">بنزين</span></div>
     <div class="ministats" id="miniStats"></div>
   </div>
   <div class="choices">
@@ -138,6 +139,7 @@
   <p class="hint">التغييرات تنحفظ وتطلع للزبائن فورًا</p>
   <div class="note warn" id="hPending" hidden>صرافتك بانتظار موافقة إدارة التطبيق، وبعدها تطلع للزبائن.</div>
   <div class="hero2" id="hState"></div>
+  <div id="hStats"></div>
   <div class="lbl">حالة الصرافة</div>
   <div class="seg" id="hMode"><button data-m="auto">حسب الدوام</button><button data-m="open">مفتوح هسه</button><button data-m="closed">مسكّر</button></div>
   <div class="lbl">خدماتك</div>
@@ -187,6 +189,7 @@
     <button data-k="bank"><span class="i" data-ic="bank" data-sz="20"></span>مصارف</button>
     <button data-k="atm"><span class="i" data-ic="atm" data-sz="20"></span>ATM</button>
     <button data-k="fuel"><span class="i" data-ic="fuel" data-sz="20"></span>بنزين</button>
+    <button data-k="mech" hidden><span class="i" data-ic="mech" data-sz="20"></span>مصلّح</button>
   </div>
   <button class="best alt" id="gNear" hidden><span class="bi"><span class="i" data-ic="nav" data-sz="26"></span></span><span class="bt"><b id="gNearT">أقرب مصرف إلي</b><small id="gNearS">من بيانات الخريطة</small></span></button>
   <button class="addpl" id="gAddPl" hidden><span class="i" data-ic="plus" data-sz="18"></span>محطة ما موجودة؟ ضيفها</button>
@@ -227,6 +230,8 @@
   <select class="f sel" id="stCity"></select>
   <div class="lbl">زر «وديني» يفتح بـ</div>
   <div class="seg" id="stNav"><button data-v="ask">اسألني كل مرة</button><button data-v="g">قوقل ماب</button><button data-v="w">ويز</button><button data-v="o">غيره</button></div>
+  <div class="lbl">اللغة</div>
+  <div class="seg langs2" data-noi18n><button data-l="ar">عربي</button><button data-l="ku">کوردی</button><button data-l="en">English</button></div>
   <div class="lbl">الشكل</div>
   <div class="seg" id="stTheme"><button data-v="auto">تلقائي</button><button data-v="day">نهاري</button><button data-v="night">ليلي</button></div>
   <p class="hint" style="margin:-4px 0 10px">«تلقائي» يصير ليلي من 6 المسا لـ6 الصبح.</p>
@@ -251,6 +256,7 @@
 
 <script src="config.js"></script>
 <script src="lib/maplibre-gl.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

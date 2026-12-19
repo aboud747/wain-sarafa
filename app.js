@@ -42,6 +42,9 @@ const DB={
   async set(c,id,data){if(DEMO){const o=this._load(c);o[id]=clean(data);this._save(c,o);return}await fs.collection(c).doc(id).set(clean(data))},
   async update(c,id,part){if(DEMO){const o=this._load(c);o[id]={...(o[id]||{}),...clean(part)};this._save(c,o);return}await fs.collection(c).doc(id).update(clean(part))},
   async add(c,data){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(DEMO){await this.set(c,id,data);return id}const r=await fs.collection(c).add(clean(data));return r.id},
+  // زيادة عداد بواحد (للإحصائيات)
+  async inc(c,id,base,f){if(DEMO){const o=this._load(c);const d=o[id]||{...base,views:0,navs:0,calls:0};d[f]=(d[f]||0)+1;o[id]=d;this._save(c,o);return}
+    await fs.collection(c).doc(id).set({...base,[f]:firebase.firestore.FieldValue.increment(1)},{merge:true})},
   async del(c,id){if(DEMO){const o=this._load(c);delete o[id];this._save(c,o);return}await fs.collection(c).doc(id).delete()},
   async query(c,o={}){if(DEMO)return this._rows(c,o);const q=await this._q(c,o).get();return q.docs.map(d=>({...d.data(),_id:d.id}))},
   watch(c,o,cb){if(DEMO){const w={c,run:()=>cb(this._rows(c,o))};this.watchers.push(w);w.run();return()=>{this.watchers=this.watchers.filter(x=>x!==w)}}
@@ -90,7 +93,7 @@ const Auth={
 const authMsg=e=>({'bad-code':'الكود غلط أو انستخدم قبل','bad-phone':'هذا الكود مو لهذا الرقم','auth/email-already-in-use':'هذا الرقم مسجل من قبل، سوّ تسجيل دخول','auth/invalid-credential':'الرقم أو كلمة السر غلط','auth/wrong-password':'الرقم أو كلمة السر غلط','auth/user-not-found':'الرقم مو مسجل','auth/weak-password':'كلمة السر لازم 6 أحرف أو أكثر','auth/network-request-failed':'ماكو إنترنت'}[e?.code]||'صار خطأ، حاول مرة ثانية');
 
 // ===================== الخدمات والحالة =====================
-const CFG0={requireApproval:true,tabs:{sarafa:true,bank:true,atm:true,fuel:true},notice:'',noticeColor:'g'};
+const CFG0={requireApproval:true,tabs:{sarafa:true,bank:true,atm:true,fuel:true,mech:false},notice:'',noticeColor:'g'};
 let cfg={...CFG0};
 let hiddenPoi=new Set();   // أماكن من الخريطة الجاهزة خفّاها المدير
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#475569';
@@ -136,7 +139,8 @@ const mineCount=s=>myComp().filter(k=>svcNames(s).some(n=>svcHit(n,k))).length;
 // ===================== بيانات تجريبية =====================
 function seedDemo(){
   const now=Date.now(),sh=DB._load('shops');
-  Object.assign(sh,{
+  const add=o=>{for(const k in o)if(!sh[k])sh[k]=o[k]};   // ما نمسح تعديلات الإدارة على الأمثلة
+  add({
     d1:{cat:CAT,ownerId:'demo',name:'صرافة مثال ١',phone:'07700000001',lat:33.3128,lng:44.3615,svc:[{name:'توديع طلبات',color:'#ea580c',fee:0},{name:'ماستر كارد',color:'#2563eb',fee:1500},{name:'زين كاش',color:'#16a34a',fee:0}],open:'09:00',close:'21:00',mode:'auto',approved:true,createdAt:now-40*DAY},
     d2:{cat:CAT,ownerId:'demo',name:'صرافة مثال ٢',phone:'07700000002',lat:33.3225,lng:44.379,svc:[{name:'توديع توترز',color:'#16a34a',fee:0},{name:'بريد',color:'#7c3aed',fee:null},{name:'ماستر كارد',color:'#2563eb',fee:1000}],open:'10:00',close:'23:00',mode:'auto',approved:true,createdAt:now-20*DAY},
     d3:{cat:CAT,ownerId:'demo',name:'صرافة مثال ٣',phone:'07700000003',lat:33.305,lng:44.388,svc:[{name:'توديع طلبات',color:'#ea580c',fee:0},{name:'توديع توترز',color:'#16a34a',fee:0}],open:'08:00',close:'16:00',mode:'open',approved:true,createdAt:now-2*DAY}});
@@ -179,7 +183,7 @@ function nightify(){
 map.on('style.load',()=>{
   if(night)nightify();else dayify();
   addPinImages();
-  const ar=['coalesce',['get','name:ar'],['get','name'],['get','name_en']];
+  const ar=window.LANG==='en'?['coalesce',['get','name:en'],['get','name_en'],['get','name:latin'],['get','name']]:window.LANG==='ku'?['coalesce',['get','name:ckb'],['get','name:ku'],['get','name:ar'],['get','name']]:['coalesce',['get','name:ar'],['get','name'],['get','name_en']];
   for(const l of map.getStyle().layers){
     if(l.type!=='symbol')continue;
     if(/^poi/.test(l.id)){map.setLayoutProperty(l.id,'visibility','none');continue}
@@ -215,7 +219,8 @@ map.on('style.load',()=>{
 });
 // ---- المصارف و ATM
 const POI={bank:{name:'مصرف',plural:'مصارف',color:'#1d4ed8',near:'أقرب مصرف إلي'},atm:{name:'صراف آلي',plural:'ATM',color:'#7c3aed',near:'أقرب ATM إلي'},
-  fuel:{name:'محطة وقود',plural:'محطات وقود',color:'#dc2626',near:'أقرب بنزينخانة إلي'}};
+  fuel:{name:'محطة وقود',plural:'محطات وقود',color:'#dc2626',near:'أقرب بنزينخانة إلي'},
+  mech:{name:'مصلّح',plural:'مصلّحين',color:'#c2410c',near:'أقرب مصلّح إلي'}};
 const clsK=c=>c==='atm'?'atm':c==='fuel'?'fuel':'bank';
 let userPlaces=[],allPlaces=[];  // أماكن أضافها المستخدمين (تطلع للكل بعد موافقة الإدارة، وصاحبها يشوفها من أول)
 const meId=()=>DEMO?(ls.get('demoUser',null)||ls.get('demoGuest',null)):(Auth.a?.currentUser?.uid||null);
@@ -227,7 +232,7 @@ const pkey=x=>x.k+'|'+x.lat.toFixed(4)+'|'+x.lng.toFixed(4);
 function addPois(arr){let n=0;for(const x of arr){if(!Number.isFinite(x.lat)||!Number.isFinite(x.lng))continue;const k=pkey(x);if(!PS.items[k]){n++}PS.items[k]={k:x.k,name:x.name,lat:+x.lat.toFixed(6),lng:+x.lng.toFixed(6)}}
   if(n){const ks=Object.keys(PS.items);if(ks.length>15000)ks.slice(0,ks.length-15000).forEach(k=>delete PS.items[k]);ls.set('poiStore',PS);refreshPois()}return n}
 function allPois(){const key=kind+'|'+Object.keys(PS.items).length+'|'+hiddenPoi.size+'|'+userPlaces.map(x=>x._id+(x.approved?1:0)).join(',');if(dedC.key===key)return dedC.val;
-  const raw=[...userPlaces.map(x=>({k:x.cat,name:x.name,lat:+x.lat,lng:+x.lng,u:x._id,pend:x.approved!==true})),...Object.values(PS.items).filter(x=>!hiddenPoi.has(placeKey(x)))].filter(x=>x.k===kind&&Number.isFinite(x.lat)&&Number.isFinite(x.lng));
+  const raw=[...userPlaces.map(x=>({k:x.cat,name:x.name,lat:+x.lat,lng:+x.lng,u:x._id,pend:x.approved!==true,ph:x.phone||''})),...Object.values(PS.items).filter(x=>!hiddenPoi.has(placeKey(x)))].filter(x=>x.k===kind&&Number.isFinite(x.lat)&&Number.isFinite(x.lng));
   dedC={key,val:dedupe(raw)};return dedC.val}
 // ---- دمج المكررات: نفس المحطة أو المصرف مسجل كم مرة (نقطة وبناية، أو اسمين متشابهين)
 const STOPW=/بهنزينخانهي|بنزينخانهي|ويستكهي|سووتهمهني|سوتهمهني|اويل|ويل|اوءيل|نهوت|محطه|وقود|تعبءه|تعبئه|لتعبئه|بانزين|بنزين|بانزينخانا|بنزينخانه|خانه|مصرف|بنك|فرع|صراف|الي|منفذ|مكتب|اهلي|gas|station|fuel|petrol|bank|atm|branch|the|of/g;
@@ -297,7 +302,7 @@ function openPoi(x){
   const km=dist(origin(),[x.lng,x.lat]),P=POI[x.k];document.documentElement.style.setProperty('--kc',KC[x.k]);
   $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic(KI[x.k],28)}</span><div><h3>${esc(x.name)}</h3><span class="kbadge" style="--c:${P.color}">${P.name}</span></div></div>
   ${bigNums(km)}
-  <div class="acts one"><button class="p" id="dGo">${ic('nav',22,2.4)}وديني</button></div>
+  <div class="acts ${x.ph?'two':'one'}"><button class="p" id="dGo">${ic('nav',22,2.4)}وديني</button>${x.ph?`<a href="tel:${esc(x.ph)}">${ic('phone',20)}اتصال</a>`:''}</div>
   ${minorHTML(placeKey(x))}
   <p class="hint" style="margin:8px 0 0">${x.u?'أضافه واحد من مستخدمي التطبيق.':'المعلومات من خرائط OpenStreetMap، وممكن الدوام أو المكان يكون تغيّر.'}</p>`;
   $('dBody').querySelectorAll('[data-to]').forEach(countUp);selectPlace(x);bindMinor({t:x.u?'place':'poi',id:x.u||'',key:placeKey(x),name:x.name,k:x.k,lat:+x.lat,lng:+x.lng});
@@ -434,6 +439,7 @@ function drawHome(){
   const st=status(s),hs=$('hState');hs.className='hero2 '+(st.open?'':st.cls==='w'?'w':'c');
   hs.innerHTML=`<span class="big"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4">${st.open?'<path d="M5 12l5 5 9-10"/>':'<path d="M6 6l12 12M18 6L6 18"/>'}</svg></span>
     <span><b>${esc(st.label||'حدد الدوام')}</b><span>هيج تطلع صرافتك للزبائن هسه${hoursTxt(s)&&hoursTxt(s)!==st.label?' · '+esc(hoursTxt(s)):''}</span></span>`;
+  drawStats();
   $('hSvc').innerHTML=svcs(s).length?svcs(s).map(x=>`<div class="dep"${cst(x.color)}><span>${esc(x.name)}</span>${feeTxt(x)?`<b>${esc(feeTxt(x))}</b>`:''}</div>`).join(''):'<p class="hint" style="grid-column:1/-1">ما ضفت خدمات بعد. اضغط «تعديل البيانات».</p>';
 }
 $('hMode').onclick=async e=>{const b=e.target.closest('button');const s=myShop;if(!b||!s||b.dataset.m===(s.mode||'auto'))return;
@@ -519,7 +525,7 @@ function goTo(s){
 }
 const F={OPEN:'مفتوح هسه',MINE:'شغلي',FAV:'المفضلة ♥'};
 function enterGuest(){
-  $('guest').hidden=false;setSheet('peek');firstList=true;{const f=['sarafa','bank','atm','fuel'].find(k=>cfg.tabs?.[k]!==false)||'sarafa';kind=f;setTimeout(()=>{setKind(f);applyCfg()},0)}
+  $('guest').hidden=false;setSheet('peek');firstList=true;{const f=['sarafa','bank','atm','fuel','mech'].find(k=>cfg.tabs?.[k]!==false)||'sarafa';kind=f;setTimeout(()=>{setKind(f);applyCfg()},0)}
   $('gList').innerHTML=skels(3);
   subs.push(DB.watch('shops',{},r=>{shops=r.filter(visible);renderGuest();if(openId)drawDetail()}));
   filterPlaces();
@@ -555,14 +561,14 @@ function renderGuest(anim){
   $('gHead').textContent=list.length?(meLL?`الأقرب لك (${list.length})`:`الصرافات (${list.length})`):'';
   $('gList').innerHTML=recentHTML()+(list.length?list.slice(0,30).map((s,i)=>{const d=fmtKm(s.km),mine=mcs.length&&mineCount(s)>0;
     return `<button class="shop${mine?' mine':''}" data-id="${esc(s._id)}" style="--i:${i}">
-    <span class="ico">${ic('sarafa',24)}</span><span class="t"><b>${esc(s.name)}${stBadge(s)}</b>
+    <span class="ico">${ic('sarafa',24)}</span><span class="t"><b>${esc(s.name)}${s.verified?`<span class="vbad" title="موثّقة">${ic('verified',16,2)}</span>`:''}${stBadge(s)}</b>
     <span class="tags">${svcs(s).slice(0,4).map(x=>`<span${cst(x.color)}>${esc(x.name)}</span>`).join('')}${svcs(s).length>4?`<span>+${svcs(s).length-4}</span>`:''}</span></span>
     <span class="km">${d[0]}<small>${d[1]}</small><small>~${eta(s.km)} د</small></span></button>`}).join('')
     :emptyArt(filter||search?'ماكو صرافات بهالبحث':'ماكو صرافات مسجلة بعد',filter||search?'جرّب كلمة ثانية أو شيل الفلتر':'أول ما تسجل صرافات تطلع هنا'));
 }
 $('gList').onclick=e=>{const b=e.target.closest('.shop');if(!b)return;setSheet('peek');if(b.dataset.p!=null)openPoi(renderGuest.pl[+b.dataset.p]);else openDetail(b.dataset.id)};
 // ---- إضافة محطة ما موجودة
-const ADDTXT={fuel:{btn:'محطة ما موجودة؟ ضيفها',h:'ضيف محطة وقود',ph:'اسم المحطة، مثلاً: محطة وقود الكرادة',save:'حفظ المحطة',move:'حرّك الخريطة لين الدبوس يصير على المحطة'},
+const ADDTXT={mech:{btn:'مصلّح ما موجود؟ ضيفه',h:'ضيف مصلّح',ph:'اسمه، مثلاً: تصليح دراجات أبو علي',save:'حفظ',move:'حرّك الخريطة لين الدبوس يصير على المحل'},fuel:{btn:'محطة ما موجودة؟ ضيفها',h:'ضيف محطة وقود',ph:'اسم المحطة، مثلاً: محطة وقود الكرادة',save:'حفظ المحطة',move:'حرّك الخريطة لين الدبوس يصير على المحطة'},
   bank:{btn:'مصرف ما موجود؟ ضيفه',h:'ضيف مصرف',ph:'اسم المصرف، مثلاً: مصرف الرافدين فرع الكرادة',save:'حفظ المصرف',move:'حرّك الخريطة لين الدبوس يصير على المصرف'},
   atm:{btn:'ATM ما موجود؟ ضيفه',h:'ضيف صراف آلي ATM',ph:'اسمه أو مكانه، مثلاً: ATM مصرف الرشيد',save:'حفظ',move:'حرّك الخريطة لين الدبوس يصير على الجهاز'}};
 $('gAddPl').onclick=()=>{const T=ADDTXT[kind]||ADDTXT.fuel;$('plTitle').textContent=T.h;$('plName').placeholder=T.ph;$('plSave').textContent=T.save;$('guest').hidden=true;$('addPl').hidden=false;$('cross').hidden=false;$('plName').value='';pinPad(true);if(meLL)map.easeTo({center:meLL,zoom:Math.max(map.getZoom(),17),pitch:0,bearing:0});toast(T.move)};
@@ -615,16 +621,17 @@ $('gMic').onclick=async()=>{try{await SR.requestPermissions();toast('احجي ه
 function openDetail(id){
   if(mode!=='guest')setMode('guest');
   openId=id;$('guest').hidden=true;$('settings').hidden=true;$('detail').hidden=false;$('detail').scrollTop=0;drawDetail();
-  selMarker(id);updateCards();const s=shops.find(x=>x._id===id);if(!s)return;selectPlace({...s,k:null});pushRecent({id:s._id,name:s.name,lat:+s.lat,lng:+s.lng});
+  selMarker(id);updateCards();const s=shops.find(x=>x._id===id);if(!s)return;selectPlace({...s,k:null});bump(s,'views');pushRecent({id:s._id,name:s.name,lat:+s.lat,lng:+s.lng});
   requestAnimationFrame(()=>{padFor($('detail'));map.flyTo({center:[+s.lng,+s.lat],zoom:17,pitch:is3d?60:0,bearing:is3d?-25:0,duration:1600,curve:1.4,essential:true})});
 }
 function closeDetail(){openId=null;poiOpen=null;$('detail').hidden=true;selMarker(null);selectPlace(null);paintKind(kind);setTimeout(updateCards,50);map.easeTo({padding:{top:0,left:0,right:0,bottom:0},pitch:P3(),zoom:Math.min(map.getZoom(),15.5),duration:800});if(mode==='guest')$('guest').hidden=false}
 $('dClose').onclick=closeDetail;
-$('dBody').addEventListener('click',e=>{if(e.target.closest('#dGo')){const s=poiOpen||shops.find(x=>x._id===openId);if(s)goTo(s)}});
+$('dBody').addEventListener('click',e=>{if(e.target.closest('#dGo')){const s=poiOpen||shops.find(x=>x._id===openId);if(s){goTo(s);if(!poiOpen)bump(s,'navs')}}
+  if(e.target.closest('a[href^="tel:"]')&&!poiOpen)bump(shops.find(x=>x._id===openId),'calls')});
 function drawDetail(){
   const s=shops.find(x=>x._id===openId);if(!s)return;
   const km=dist(origin(),[+s.lng,+s.lat]);document.documentElement.style.setProperty('--kc',KC.sarafa);
-  $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic('sarafa',28)}</span><div><h3>${esc(s.name)}</h3><div class="meta" style="margin:2px 0 0">${stBadge(s).replace('margin-inline-start:6px','')}${hoursTxt(s)&&hoursTxt(s)!==status(s).label?`<span>${ic('clock',14)} ${esc(hoursTxt(s))}</span>`:''}</div></div></div>
+  $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic('sarafa',28)}</span><div><h3>${esc(s.name)}${s.verified?`<span class="vbad" title="موثّقة">${ic('verified',16,2)}</span>`:''}</h3><div class="meta" style="margin:2px 0 0">${s.verified?'<span class="st o">موثّقة ✓</span>':''}${stBadge(s).replace('margin-inline-start:6px','')}${hoursTxt(s)&&hoursTxt(s)!==status(s).label?`<span>${ic('clock',14)} ${esc(hoursTxt(s))}</span>`:''}</div></div></div>
   ${s.near?`<div class="nearl">${ic('gmap',16)}<span>${esc(s.near)}</span></div>`:''}
   ${bigNums(km)}
   ${weekHTML(s)?`<div class="lbl">الدوام</div>${weekHTML(s)}`:''}
@@ -724,6 +731,9 @@ const ICONS={
   gmap:'<path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 5 6.5 12.5 6.5 12.5s6.5-7.5 6.5-12.5A6.5 6.5 0 0 0 12 2.5z"/><circle cx="12" cy="9" r="2.4"/>',
   waze:'<path d="M12 4c4.7 0 8.5 3.2 8.5 7.3S16.7 18.6 12 18.6c-1.2 0-2.3-.2-3.3-.6L5 19.5l1-3.2A6.9 6.9 0 0 1 3.5 11.3C3.5 7.2 7.3 4 12 4z"/><circle cx="9.3" cy="10" r=".9"/><circle cx="14.7" cy="10" r=".9"/><path d="M9.5 13.2c1.4 1.2 3.6 1.2 5 0"/>',
   map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  mech:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17a1.9 1.9 0 0 0 2.7 2.7l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.6-.6-2.6z"/>',
+  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  verified:'<path d="M12 2.5l2.4 1.8 3 .1.9 2.8 2.3 1.9-1 2.9 1 2.9-2.3 1.9-.9 2.8-3 .1L12 21.5l-2.4-1.8-3-.1-.9-2.8-2.3-1.9 1-2.9-1-2.9 2.3-1.9.9-2.8 3-.1z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/>',
   heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
   flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
@@ -731,8 +741,8 @@ const ICONS={
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
 fillIcons();
-const KC={sarafa:'#0f5c4a',bank:'#1d4ed8',atm:'#7c3aed',fuel:'#dc2626'};
-const KI={sarafa:'sarafa',bank:'bank',atm:'atm',fuel:'fuel'};
+const KC={sarafa:'#0f5c4a',bank:'#1d4ed8',atm:'#7c3aed',fuel:'#dc2626',mech:'#c2410c'};
+const KI={sarafa:'sarafa',bank:'bank',atm:'atm',fuel:'fuel',mech:'mech'};
 
 // ---- رسومات الحالة الفارغة
 const emptyArt=(t,sub)=>`<div class="empty"><svg viewBox="0 0 140 100"><rect x="10" y="18" width="120" height="72" rx="14" style="fill:color-mix(in srgb,var(--kc) 8%,var(--bg))"/>
@@ -830,7 +840,7 @@ function pinImage(color,glyph){
     g.stroke(p)}
   g.restore();return{width:W,height:Hh,data:g.getImageData(0,0,W,Hh).data};
 }
-function addPinImages(){for(const k of['bank','atm','fuel','sarafa']){if(!map.hasImage('pin-'+k))map.addImage('pin-'+k,badgeImage(KC[k],KI[k]),{pixelRatio:2});if(!map.hasImage('st-'+k))map.addImage('st-'+k,stackImage(KC[k]),{pixelRatio:2})}}
+function addPinImages(){for(const k of['bank','atm','fuel','mech','sarafa']){if(!map.hasImage('pin-'+k))map.addImage('pin-'+k,badgeImage(KC[k],KI[k]),{pixelRatio:2});if(!map.hasImage('st-'+k))map.addImage('st-'+k,stackImage(KC[k]),{pixelRatio:2})}}
 
 // ---- ألوان الخريطة النهارية: أهدأ، حتى الدبابيس هي اللي تبين
 const DC={bg:'#eef0eb',land:'#eef0eb',res:'#e8eae4',park:'#d6e9cf',water:'#b6d6ea',bld:'#e1ddd5',casing:'#d2d5cd',motor:'#ffffff',trunk:'#ffffff',sec:'#ffffff',minor:'#ffffff',path:'#e2e5de',rail:'#cdd1ca',bound:'#b7bbb4',text:'#46524c',waterText:'#4a7d9c',halo:'#ffffff'};
@@ -914,6 +924,19 @@ CapApp?.addListener('backButton',()=>{
   CapApp.exitApp();
 });
 
+// ===================== إحصائيات صاحب المحل (مشاهدات، وديني، اتصال) =====================
+const today=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')};
+const seenViews=new Set();
+async function bump(s,f){if(!s?._id||!s.ownerId||Auth.uid()===s.ownerId)return;if(f==='views'){if(seenViews.has(s._id))return;seenViews.add(s._id)}
+  try{await Auth.anon();await DB.inc('stats',s._id+'_'+today(),{shopId:s._id,day:today()},f)}catch(e){}}
+async function drawStats(){const s=myShop,b=$('hStats');if(!s||!b)return;
+  let rows=[];try{rows=await DB.query('stats',{where:[['shopId','==',s._id]]})}catch(e){}
+  const t=today(),wk=new Date(Date.now()-6*DAY),w=wk.getFullYear()+String(wk.getMonth()+1).padStart(2,'0')+String(wk.getDate()).padStart(2,'0');
+  const sum=(f,flt)=>rows.filter(flt).reduce((a,r)=>a+(+r[f]||0),0),T=r=>r.day===t,W=r=>r.day>=w,A=()=>true;
+  const cell=(ico,lbl,f)=>`<div class="sc"><span class="i">${ic(ico,18)}</span><b data-to="${sum(f,W)}">${sum(f,W)}</b><small>${lbl}</small><em>اليوم ${sum(f,T)} · الكل ${sum(f,A)}</em></div>`;
+  b.innerHTML=`<div class="lbl">إحصائيات آخر 7 أيام</div><div class="stats">${cell('eye','شافوا صرافتك','views')}${cell('nav','ضغطوا «وديني»','navs')}${cell('phone','اتصلوا','calls')}</div>`;
+  b.querySelectorAll('[data-to]').forEach(countUp)}
+
 // ===================== المفضلة، البلاغات، المشاركة =====================
 const favs=()=>ls.get('favs',[]);const isFav=k=>favs().includes(k);
 async function setFavs(a){ls.set('favs',a);const u=Auth.uid();if(u&&meProf)await DB.update('users',u,{favs:a}).catch(()=>{})}
@@ -934,6 +957,9 @@ function bindMinor(x){
 $('stFb').onclick=()=>{modal(`<h3>اقتراحك يهمنا</h3><p class="hint">شنو عجبك؟ شنو ناقص؟ أي مشكلة؟ تقرأها إدارة التطبيق.</p><textarea class="f" id="fbT" maxlength="500" style="height:120px;padding-top:10px" placeholder="اكتب هنا..."></textarea><button class="btn" id="fbGo">إرسال</button>`);
   $('fbGo').onclick=async()=>{const t=$('fbT').value.trim();if(t.length<3)return toast('اكتب شوية أكثر');$('fbGo').disabled=true;
     try{const uid=await Auth.anon();await DB.add('feedback',{text:t.slice(0,500),name:meProf?.name||'',uid,at:Date.now()});$('modal').hidden=true;toast('وصل ✓ شكرًا إلك')}catch(e){toast(errMsg(e));$('fbGo').disabled=false}}};
+// ===================== اللغة =====================
+document.querySelectorAll('.langs button,.langs2 button').forEach(b=>{b.classList.toggle('on',b.dataset.l===(window.LANG||'ar'));
+  b.onclick=()=>{if(b.dataset.l===(window.LANG||'ar'))return;ls.set('lang',b.dataset.l);location.reload()}});
 // ===================== بدون إنترنت =====================
 const netUp=()=>{$('offline').hidden=navigator.onLine!==false};addEventListener('online',()=>{netUp();toast('رجع الإنترنت ✓')});addEventListener('offline',netUp);netUp();
 // ===================== أول مرة يفتح التطبيق =====================
@@ -947,7 +973,7 @@ const netUp=()=>{$('offline').hidden=navigator.onLine!==false};addEventListener(
 function applyCfg(){
   const on=k=>cfg.tabs?.[k]!==false;
   $('gKind').querySelectorAll('button').forEach(b=>b.hidden=!on(b.dataset.k));
-  if(!on(kind)){const f=['sarafa','bank','atm','fuel'].find(on);if(f&&mode==='guest')setKind(f);else if(f)kind=f}
+  if(!on(kind)){const f=['sarafa','bank','atm','fuel','mech'].find(on);if(f&&mode==='guest')setKind(f);else if(f)kind=f}
   if(mode==='guest')requestAnimationFrame(()=>{paintKind(kind);measureSheet()});
   const n=$('notice');n.hidden=!cfg.notice;n.textContent=cfg.notice||'';n.className='notice '+(cfg.noticeColor||'g');
   filterPlaces();
@@ -964,7 +990,7 @@ $('goOwner').disabled=$('goGuest').disabled=true;
     DB.watch('places',{},r=>{allPlaces=r;filterPlaces()});
     $('goOwner').disabled=$('goGuest').disabled=false;loadMe();
     DB.query('shops',{}).then(r=>{const v=r.filter(visible),o=v.filter(s=>status(s).open===true).length;
-      if(v.length)$('miniStats').innerHTML=`<div><b>${v.length}</b>صرافة مسجلة</div><div><b>${o}</b>مفتوحة هسه</div>`}).catch(()=>{});
+      const np=Object.keys(PS.items).length;$('miniStats').innerHTML=(v.length?`<div><b>${v.length}</b>صرافة مسجلة</div><div><b>${o}</b>مفتوحة هسه</div>`:'')+(np?`<div><b>${np.toLocaleString('en')}</b>مكان على الخريطة</div>`:'')}).catch(()=>{});
   }catch(e){toast('ما قدرنا نتصل بالسيرفر، تأكد من الإنترنت وافتح التطبيق مرة ثانية')}
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname!=='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});

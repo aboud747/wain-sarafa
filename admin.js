@@ -38,6 +38,9 @@ const DB={
   async set(c,id,data){if(DEMO){const o=this._load(c);o[id]=clean(data);this._save(c,o);return}await fs.collection(c).doc(id).set(clean(data))},
   async update(c,id,part){if(DEMO){const o=this._load(c);o[id]={...(o[id]||{}),...clean(part)};this._save(c,o);return}await fs.collection(c).doc(id).update(clean(part))},
   async add(c,data){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(DEMO){await this.set(c,id,data);return id}const r=await fs.collection(c).add(clean(data));return r.id},
+  // زيادة عداد بواحد (للإحصائيات)
+  async inc(c,id,base,f){if(DEMO){const o=this._load(c);const d=o[id]||{...base,views:0,navs:0,calls:0};d[f]=(d[f]||0)+1;o[id]=d;this._save(c,o);return}
+    await fs.collection(c).doc(id).set({...base,[f]:firebase.firestore.FieldValue.increment(1)},{merge:true})},
   async del(c,id){if(DEMO){const o=this._load(c);delete o[id];this._save(c,o);return}await fs.collection(c).doc(id).delete()},
   async query(c,o={}){if(DEMO)return this._rows(c,o);const q=await this._q(c,o).get();return q.docs.map(d=>({...d.data(),_id:d.id}))},
   watch(c,o,cb){if(DEMO){const w={c,run:()=>cb(this._rows(c,o))};this.watchers.push(w);w.run();return()=>{this.watchers=this.watchers.filter(x=>x!==w)}}
@@ -156,6 +159,9 @@ const ICONS={
   gmap:'<path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 5 6.5 12.5 6.5 12.5s6.5-7.5 6.5-12.5A6.5 6.5 0 0 0 12 2.5z"/><circle cx="12" cy="9" r="2.4"/>',
   waze:'<path d="M12 4c4.7 0 8.5 3.2 8.5 7.3S16.7 18.6 12 18.6c-1.2 0-2.3-.2-3.3-.6L5 19.5l1-3.2A6.9 6.9 0 0 1 3.5 11.3C3.5 7.2 7.3 4 12 4z"/><circle cx="9.3" cy="10" r=".9"/><circle cx="14.7" cy="10" r=".9"/><path d="M9.5 13.2c1.4 1.2 3.6 1.2 5 0"/>',
   map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  mech:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17a1.9 1.9 0 0 0 2.7 2.7l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.6-.6-2.6z"/>',
+  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  verified:'<path d="M12 2.5l2.4 1.8 3 .1.9 2.8 2.3 1.9-1 2.9 1 2.9-2.3 1.9-.9 2.8-3 .1L12 21.5l-2.4-1.8-3-.1-.9-2.8-2.3-1.9 1-2.9-1-2.9 2.3-1.9.9-2.8 3-.1z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/>',
   heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
   flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
@@ -222,9 +228,9 @@ Object.assign(ICONS,{
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'
 });
 fillIcons();
-const KC={sarafa:'#0f5c4a',bank:'#1d4ed8',atm:'#7c3aed',fuel:'#dc2626'};
-const KN={sarafa:'صرافة',bank:'مصرف',atm:'ATM',fuel:'محطة وقود'};
-const KNP={sarafa:'صرافات',bank:'مصارف',atm:'ATM',fuel:'محطات وقود'};
+const KC={sarafa:'#0f5c4a',bank:'#1d4ed8',atm:'#7c3aed',fuel:'#dc2626',mech:'#c2410c'};
+const KN={sarafa:'صرافة',bank:'مصرف',atm:'ATM',fuel:'محطة وقود',mech:'مصلّح'};
+const KNP={sarafa:'صرافات',bank:'مصارف',atm:'ATM',fuel:'محطات وقود',mech:'مصلّحين'};
 const PEND='#f59e0b';
 const CODEABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',newCode=()=>Array.from({length:8},()=>CODEABC[Math.floor(Math.random()*CODEABC.length)]).join('');
 const placeKey=x=>(x.k||'s')+'|'+(+x.lat).toFixed(5)+'|'+(+x.lng).toFixed(5);
@@ -234,7 +240,7 @@ function modal(html){$('mbox').innerHTML=html+'<button class="btn ghost" id="mCl
 $('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true};
 
 let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[],feedback=[];let userQ='',userF='all';
-let tab='home',sel=null,lay={sarafa:true,bank:true,atm:true,fuel:true,base:true};
+let tab='home',sel=null,lay={sarafa:true,bank:true,atm:true,fuel:true,mech:true,base:true};
 let night=ls.get('adNight',false),is3d=ls.get('ad3d',true);
 document.body.classList.toggle('night',night);
 
@@ -358,7 +364,7 @@ function draw(anim){
   if(tab==='places'){
     const L=places.map(p=>({...p,col:'places',k:p.cat||'fuel',t:p.at||0})).filter(p=>(plK==='all'||p.k===plK)&&(plF==='all'||stOf(p)===plF));
     h+=`<div class="ph"><div><h2>الأماكن</h2><p class="mut">محطات ومصارف و ATM أضافها الناس أو أنت.</p></div></div>
-    <div class="chips" id="plK">${[['all','الكل'],['fuel','بنزين'],['bank','مصارف'],['atm','ATM']].map(([v,t])=>`<button data-v="${v}" class="${plK===v?'on':''}" ${v!=='all'?`style="--c:${KC[v]}"`:''}>${t}</button>`).join('')}</div>
+    <div class="chips" id="plK">${[['all','الكل'],['fuel','بنزين'],['bank','مصارف'],['atm','ATM'],['mech','مصلّحين']].map(([v,t])=>`<button data-v="${v}" class="${plK===v?'on':''}" ${v!=='all'?`style="--c:${KC[v]}"`:''}>${t}</button>`).join('')}</div>
     <div class="seg" id="plF">${[['all','الكل'],['ok','موافق عليها'],['pend','بانتظار'],['hid','مخفية']].map(([v,t])=>`<button data-v="${v}" class="${plF===v?'on':''}">${t}</button>`).join('')}</div>
     <div class="list">${L.sort((a,b)=>b.t-a.t).map(rowHTML).join('')||'<p class="empty">ماكو</p>'}</div>
     <h3>خفيتها من الخريطة الجاهزة (${hides.size})</h3><p class="mut sm">اضغط على أي نقطة صغيرة بالخريطة (من OpenStreetMap) حتى تخفيها من التطبيق، مثلاً محطة مسكّرة أو مكررة.</p>
@@ -379,7 +385,7 @@ function draw(anim){
     h+=`<h2>الإعدادات</h2><p class="mut">تتطبق على التطبيق عند الكل فورًا.</p>
     <div class="card"><label class="tg"><input type="checkbox" id="cAppr" ${c.requireApproval!==false?'checked':''}><span></span><div><b>الموافقة قبل النشر</b><small>الصرافات والأماكن الجديدة ما تطلع للناس إلا توافق عليها</small></div></label></div>
     <div class="card"><b>التبويبات بالتطبيق</b><small class="mut">طفّي أي قسم ما تريده يطلع</small>
-      ${Object.keys(KC).map(k=>`<label class="tg"><input type="checkbox" data-tab="${k}" ${c.tabs?.[k]!==false?'checked':''}><span></span><div>${kico(k,15)} ${KNP[k]}</div></label>`).join('')}</div>
+      ${Object.keys(KC).map(k=>`<label class="tg"><input type="checkbox" data-tab="${k}" ${(k==='mech'?c.tabs?.[k]===true:c.tabs?.[k]!==false)?'checked':''}><span></span><div>${kico(k,15)} ${KNP[k]}</div></label>`).join('')}</div>
     <div class="card"><b>إعلان بالتطبيق</b><small class="mut">رسالة تطلع للزبائن فوق الخريطة. خليها فارغة حتى تختفي.</small>
       <textarea class="f" id="cNotice" maxlength="160" placeholder="مثلاً: صرافات جديدة بالمنصور 🎉">${esc(c.notice||'')}</textarea>
       <div class="colors" id="cNC">${[['g','#0f5c4a'],['b','#1d4ed8'],['o','#ea580c'],['r','#dc2626']].map(([v,col])=>`<button data-v="${v}" class="${(c.noticeColor||'g')===v?'on':''}" style="--c:${col}"></button>`).join('')}</div>
@@ -441,7 +447,8 @@ function drawDrawer(){
   const x=draft,D=$('drawer'),isShop=x.col==='shops',isNew=!x._id;D.hidden=false;
   const svc=isShop?(Array.isArray(x.svc)?x.svc:svcs(x)):[];x.svc=svc;
   D.innerHTML=`<div class="dh">${kico(x.k,22)}<div class="dn"><b>${isNew?'إضافة '+KN[x.k]:esc(x.name||'بدون اسم')}</b><small>${KN[x.k]} · ${esc(near(x))}</small></div><button class="ib" id="dX">${ic('close',18)}</button></div>
-  ${isNew?'':`<div class="dst">${badge(x)}${x.byAdmin?'<span class="st">أضفتها أنت</span>':''}${x.t?`<span class="mut sm">${relT(x.t)}</span>`:''}</div>`}
+  ${isNew?'':`<div class="dst">${badge(x)}${x.verified?'<span class="st o">موثّقة ✓</span>':''}${x.byAdmin?'<span class="st">أضفتها أنت</span>':''}${x.t?`<span class="mut sm">${relT(x.t)}</span>`:''}</div>`}
+  ${isShop&&!isNew?`<div class="dstats" id="dStats"></div>`:''}
   <div class="dbody">
     <label>الاسم</label><input class="f" id="eName" maxlength="${isShop?79:60}" value="${esc(x.name||'')}">
     ${isShop?`<label>رقم الهاتف</label><input class="f" id="ePhone" dir="ltr" value="${esc(x.phone||'')}">
@@ -451,18 +458,20 @@ function drawDrawer(){
     <label>دوام كل يوم <small style="display:inline">(إذا يوم مختلف أو عطلة)</small></label><div id="eWeek" class="wedit"></div>
     <label>الخدمات</label><div id="eSvc">${svc.map((s,i)=>`<div class="svr" data-i="${i}"><input class="f" data-f="name" value="${esc(s.name)}" placeholder="اسم الخدمة"><select class="f" data-f="color">${PALETTE.map(c=>`<option value="${c}" ${okColor(s.color)===c?'selected':''} style="color:${c}">●</option>`).join('')}</select><input class="f" data-f="fee" type="number" min="0" placeholder="عمولة/100 ألف" value="${s.fee==null?'':s.fee}"><button class="ib sm" data-rm="${i}">${ic('close',14)}</button></div>`).join('')}</div>
     <button class="btn ghost sm" id="eAddSvc">${ic('plus',15)} خدمة</button>`
-    :`<label>النوع</label><div class="seg" id="eKind">${['fuel','bank','atm'].map(k=>`<button data-v="${k}" class="${x.k===k?'on':''}">${KN[k]}</button>`).join('')}</div>`}
+    :`<label>رقم الهاتف <small style="display:inline">(اختياري)</small></label><input class="f" id="ePh" dir="ltr" value="${esc(x.phone||'')}">
+    <label>النوع</label><div class="seg" id="eKind">${['fuel','bank','atm','mech'].map(k=>`<button data-v="${k}" class="${x.k===k?'on':''}">${KN[k]}</button>`).join('')}</div>`}
     <label>المكان</label><div class="loc"><span dir="ltr">${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}</span><button class="btn ghost sm" id="eMove">${ic('pin',15)} تغيير المكان</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://maps.google.com/?q=${+x.lat},${+x.lng}">قوقل ماب</a></div>
   </div>
   <div class="dfoot"><button class="btn" id="eSave">${isNew?'إضافة ونشر':'حفظ التعديلات'}</button>
   ${isNew?'':`<div class="dacts">
     ${stOf(x)!=='ok'?`<button class="btn sm ok" data-d="approve">${ic('check',16)} موافقة</button>`:`<button class="btn sm ghost" data-d="unapprove">إلغاء الموافقة</button>`}
     <button class="btn sm ghost" data-d="hide">${ic('eye',16)} ${x.hidden?'إظهار':'إخفاء'}</button>
-    ${isShop?`<button class="btn sm ghost" data-d="code">${ic('key',16)} كود لصاحبها</button>`:''}
+    ${isShop?`<button class="btn sm ghost" data-d="code">${ic('key',16)} كود لصاحبها</button><button class="btn sm ${x.verified?'ok':'ghost'}" data-d="verify">${ic('check',16)} ${x.verified?'موثّقة ✓':'توثيق'}</button>`:''}
     <button class="btn sm ghost r" data-d="del">${ic('trash',16)} حذف</button></div>`}</div>`;
   D.classList.remove('anim');void D.offsetWidth;D.classList.add('anim');
   $('dX').onclick=closeDrawer;
-  const pull=()=>{x.name=$('eName').value;if(isShop){x.phone=$('ePhone').value;x.near=$('eNear').value;x.open=$('eOpen').value;x.close=$('eClose').value;
+  if($('dStats'))DB.query('stats',{where:[['shopId','==',x._id]]}).then(rows=>{const sm=f=>rows.reduce((a,r)=>a+(+r[f]||0),0);if($('dStats'))$('dStats').innerHTML=[['eye','مشاهدة','views'],['nav','وديني','navs'],['phone','اتصال','calls']].map(([i,l,f])=>`<div>${ic(i,15)}<b>${sm(f)}</b><small>${l}</small></div>`).join('')}).catch(()=>{});
+  const pull=()=>{x.name=$('eName').value;if(!isShop)x.phone=$('ePh').value;if(isShop){x.phone=$('ePhone').value;x.near=$('eNear').value;x.open=$('eOpen').value;x.close=$('eClose').value;
     $('eSvc').querySelectorAll('.svr').forEach(r=>{const s=x.svc[+r.dataset.i];s.name=r.querySelector('[data-f=name]').value;s.color=r.querySelector('[data-f=color]').value;const f=r.querySelector('[data-f=fee]').value;s.fee=f===''?null:Math.max(0,+f)})}};
   if(isShop){x.week=x.week||{};weekEditor($('eWeek'),x.week,()=>({open:$('eOpen').value,close:$('eClose').value}));
     $('eMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;pull();x.mode=b.dataset.v;drawDrawer()};
@@ -473,12 +482,13 @@ function drawDrawer(){
   $('eSave').onclick=async()=>{pull();const name=x.name.trim();if(!name)return toast('اكتب الاسم');
     let data;if(isShop){const svcClean=x.svc.filter(s=>s.name.trim()).map(s=>({name:s.name.trim().slice(0,30),color:okColor(s.color),fee:s.fee}));
       data={name:name.slice(0,79),phone:normPhone(x.phone),near:(x.near||'').trim().slice(0,80),mode:x.mode||'auto',open:x.open,close:x.close,week:cleanWeek(x.week||{}),svc:svcClean,lat:+x.lat,lng:+x.lng,updated:Date.now()}}
-    else data={name:name.slice(0,60),cat:x.k,lat:+x.lat,lng:+x.lng};
+    else data={name:name.slice(0,60),cat:x.k,phone:normPhone(x.phone||''),lat:+x.lat,lng:+x.lng};
     if(isNew){Object.assign(data,isShop?{cat:'sarafa',ownerId:me,createdAt:Date.now()}:{uid:me,at:Date.now()},{approved:true,byAdmin:true});
       await act(async()=>{const id=await DB.add(x.col,data);sel={col:x.col,id};draft={...draft,...data,_id:id};drawDrawer()},'انضاف ✓ وطلع بالتطبيق')}
     else await act(()=>DB.update(x.col,x._id,data),'انحفظ ✓')};
   D.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const a=b.dataset.d;
     if(a==='approve')return act(()=>DB.update(x.col,x._id,{approved:true,hidden:false}),'انوافق عليه ✓');
+    if(a==='verify')return act(()=>DB.update(x.col,x._id,{verified:!x.verified}),x.verified?'انشالت علامة التوثيق':'صارت موثّقة ✓ تطلع للزبائن');
     if(a==='unapprove')return act(()=>DB.update(x.col,x._id,{approved:false}),'انلغت الموافقة، ما يطلع للناس');
     if(a==='hide')return act(()=>DB.update(x.col,x._id,{hidden:!x.hidden}),x.hidden?'رجع يطلع ✓':'انخفى من التطبيق');
     if(a==='del'){if(!confirmBtn(b,'متأكد؟ اضغط مرة ثانية'))return;await act(()=>DB.del(x.col,x._id),'انحذف');return closeDrawer()}
