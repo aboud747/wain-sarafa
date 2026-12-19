@@ -352,7 +352,7 @@ function show(id){['start','auth','about','admin'].forEach(s=>$(s).hidden=s!==id
 function setMode(m){
   mode=m;show(m?null:'start');unsub();clearMarkers();openId=null;
   SHEETS.forEach(id=>$(id).hidden=true);$('cross').hidden=true;
-  $('bar').hidden=!m;$('setBtn').hidden=m!=='guest';$('mapctl').hidden=!m;
+  $('bar').hidden=!m;$('setBtn').hidden=m!=='guest';$('mapctl').hidden=!m;$('whereBtn').hidden=m!=='guest';$('repBtn').hidden=m!=='guest';if(RT.on||RT.dest)endRoute();
   $('barTitle').textContent=m==='guest'?ls.get('city','بغداد'):'صرافتي';
   map.setPadding({top:0,bottom:0,left:0,right:0});
   if(m==='guest')enterGuest();
@@ -517,10 +517,11 @@ const NAVS={g:['قوقل ماب',s=>`https://www.google.com/maps/dir/?api=1&dest
   w:['ويز',s=>`https://waze.com/ul?ll=${+s.lat},${+s.lng}&navigate=yes`],
   o:['تطبيق خرائط ثاني',s=>`geo:${+s.lat},${+s.lng}?q=${+s.lat},${+s.lng}(${encodeURIComponent(s.name||'صرافة')})`]};
 function openUrl(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-function goTo(s){
-  const pref=ls.get('nav','ask');if(NAVS[pref])return openUrl(NAVS[pref][1](s));
-  modal(`<h3>وديني بـ</h3><div class="navs">${Object.entries(NAVS).map(([k,[n,f]])=>`<a class="navopt" data-k="${k}" href="${esc(f(s))}" target="_blank" rel="noopener"><span class="ni ni-${k}">${ic({g:'gmap',w:'waze',o:'map'}[k],22)}</span><b>${n}</b></a>`).join('')}</div>
+function goTo(s,ext){
+  const pref=ls.get('nav','ask');if(pref==='a'&&!ext)return startRoute(s);if(NAVS[pref])return openUrl(NAVS[pref][1](s));
+  modal(`<h3>وديني بـ</h3>${ext?'':`<button class="navin" id="navIn"><span class="ni">${ic('nav',22,2.4)}</span><span><b>داخل التطبيق</b><small>اتجاهات بالصوت خطوة بخطوة</small></span></button>`}<div class="navs">${Object.entries(NAVS).map(([k,[n,f]])=>`<a class="navopt" data-k="${k}" href="${esc(f(s))}" target="_blank" rel="noopener"><span class="ni ni-${k}">${ic({g:'gmap',w:'waze',o:'map'}[k],22)}</span><b>${n}</b></a>`).join('')}</div>
   <label class="chk" style="justify-content:center"><input type="checkbox" id="navRem"> تذكّر اختياري وما تسألني مرة ثانية</label>`);
+  if($('navIn'))$('navIn').onclick=()=>{if($('navRem').checked)ls.set('nav','a');$('modal').hidden=true;startRoute(s)};
   $('mBody').querySelector('.navs').onclick=e=>{const a=e.target.closest('.navopt');if(!a)return;if($('navRem').checked)ls.set('nav',a.dataset.k);setTimeout(()=>$('modal').hidden=true,300)};
 }
 const F={OPEN:'مفتوح هسه',MINE:'شغلي',FAV:'المفضلة ♥'};
@@ -736,7 +737,13 @@ const ICONS={
   verified:'<path d="M12 2.5l2.4 1.8 3 .1.9 2.8 2.3 1.9-1 2.9 1 2.9-2.3 1.9-.9 2.8-3 .1L12 21.5l-2.4-1.8-3-.1-.9-2.8-2.3-1.9 1-2.9-1-2.9 2.3-1.9.9-2.8 3-.1z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/>',
   heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
-  flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
+  flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>',
+  alert:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/>',warn:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5M3.5 16h17M7 19.5v-3.5M17 19.5v-3.5"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
+  crash:'<path d="M4 17v-4l2-4h7l2 4v4M3 17h13"/><path d="M17 4l1.5 3 3-1-1.5 3 2.5 2"/>',
+  shield:'<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v5M12 15.8v.2"/>',
+  barrier:'<rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M7 8l-3 5M12 8l-3 5M17 8l-3 5M21 8l-3 5M6 13v7M18 13v7"/>',
+  noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
@@ -894,9 +901,10 @@ function stackImage(color){
 // ---- موقعك: سهم يدور حسب اتجاهك
 let watchId=null,lastHead=null;
 function meEl(){const el=document.createElement('div');el.className='me';el.innerHTML='<span class="cone"></span><span class="dot"></span>';return el}
-function setHeading(h){if(!me||h==null||isNaN(h))return;lastHead=h;me.setRotation(h);me.getElement().classList.add('dir')}
+function setHeading(h){if(!me||h==null||isNaN(h))return;if(RT?.on){lastHead=h;return}lastHead=h;me.setRotation(h);me.getElement().classList.add('dir')}
+let navTick=null;
 function startWatch(){if(watchId!=null||!navigator.geolocation)return;
-  watchId=navigator.geolocation.watchPosition(p=>{meLL=[p.coords.longitude,p.coords.latitude];if(me)me.setLngLat(meLL);if(p.coords.heading!=null&&p.coords.speed>0.8)setHeading(p.coords.heading)},()=>{},{enableHighAccuracy:true,maximumAge:5000});
+  watchId=navigator.geolocation.watchPosition(p=>{meLL=[p.coords.longitude,p.coords.latitude];if(me)me.setLngLat(meLL);navTick?.(p);if(p.coords.heading!=null&&p.coords.speed>0.8)setHeading(p.coords.heading)},()=>{},{enableHighAccuracy:true,maximumAge:1000});
   const onOri=e=>{const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);if(h!=null&&(lastHead==null||Math.abs(h-lastHead)>3))setHeading(h)};
   addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',e=>{if(e.webkitCompassHeading!=null)onOri(e)});
 }
@@ -969,6 +977,185 @@ const netUp=()=>{$('offline').hidden=navigator.onLine!==false};addEventListener(
   S.addEventListener('scroll',()=>{const n=Math.round(Math.abs(S.scrollLeft)/S.clientWidth);if(n!==i){i=n}D.forEach((d,k)=>d.classList.toggle('on',k===i));[...S.children].forEach((c,k)=>c.classList.toggle('in',k===i));$('onbNext').textContent=i===2?'يلا نبدي':'التالي'},{passive:true});
   S.children[0].classList.add('in');$('onbNext').onclick=()=>i>=2?done():go(i+1);$('onbSkip').onclick=done})();
 
+// ===================== الملاحة داخل التطبيق (مثل ويز) =====================
+// الطريق من OSRM (OpenStreetMap)، والبحث عن العناوين من Nominatim. بدون زحمة مباشرة: الزحمة من بلاغات الناس.
+const ROUTERS=['https://router.project-osrm.org/route/v1/driving/','https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+const LG=window.LANG||'ar',LI=LG==='ku'?1:LG==='en'?2:0,tl=(a,k,e)=>[a,k,e][LI];
+let RT={dest:null,routes:[],sel:0,on:false,follow:true,muted:ls.get('navMute',false),said:{},lastReroute:0,off:0,prog:0,alertSaid:{}};
+const m2=(a,b)=>dist(a,b)*1000;
+const fmtD=m=>m<1000?Math.round(m/10)*10+' '+tl('متر','مەتر','m'):(m/1000).toFixed(m<10000?1:0)+' '+tl('كم','کم','km');
+const fmtT=s=>{const mn=Math.max(1,Math.round(s/60));return mn<60?mn+' '+tl('دقيقة','خولەک','min'):Math.floor(mn/60)+tl(' س ',' ک ',' h ')+(mn%60)+tl(' د',' خ',' min')};
+const clock=s=>{const d=new Date(Date.now()+s*1000);let h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0');return LG==='en'?`${h%12||12}:${m} ${h<12?'AM':'PM'}`:`${h%12||12}:${m} ${h<12?tl('ص','پ.ن'):tl('م','د.ن')}`};
+// ---- نص الاتجاهات بثلاث لغات
+const DIRW={right:['يمين','ڕاست','right'],left:['يسار','چەپ','left'],'slight right':['يمين شوية','کەمێک ڕاست','slightly right'],'slight left':['يسار شوية','کەمێک چەپ','slightly left'],
+  'sharp right':['يمين حاد','ڕاستی تیژ','sharp right'],'sharp left':['يسار حاد','چەپی تیژ','sharp left'],straight:['مستقيم','ڕاست بڕۆ','straight'],uturn:['يوتيرن','گەڕانەوە','U-turn']};
+function say(st,short){const t=st.maneuver.type,mo=st.maneuver.modifier||'straight',nm=st.name||st.ref||'',dw=(DIRW[mo]||DIRW.straight)[LI];
+  const onto=nm?tl(` على ${nm}`,` بۆ ${nm}`,` onto ${nm}`):'';
+  if(t==='arrive')return tl('وصلت للمكان','گەیشتیت','You have arrived');
+  if(t==='depart')return tl('انطلق','دەست پێبکە','Head out')+onto;
+  if(t==='roundabout'||t==='rotary'||t==='roundabout turn'){const n=st.maneuver.exit;return n?tl(`بالفلكة اطلع من المخرج ${n}`,`لە فولکەکە لە دەرچەی ${n} دەرچۆ`,`At the roundabout take exit ${n}`)+onto:tl('ادخل الفلكة','بچۆ ناو فولکەکە','Enter the roundabout')+onto}
+  if(mo==='uturn')return tl('استدر للخلف','بگەڕێوە','Make a U-turn')+onto;
+  if(t==='fork')return tl(`عند التفرع خلّك ${dw}`,`لە لقەکە ${dw} بڕۆ`,`Keep ${dw} at the fork`)+onto;
+  if(t==='merge')return tl('اندمج بالطريق','تێکەڵی ڕێگاکە ببە','Merge')+onto;
+  if(t==='on ramp')return tl(`خذ المدخل ${dw}`,`چوونەژوورەوەی ${dw} بگرە`,`Take the ramp ${dw}`)+onto;
+  if(t==='off ramp')return tl(`اطلع من المخرج ${dw}`,`لە دەرچەی ${dw} دەرچۆ`,`Take the exit ${dw}`)+onto;
+  if(t==='end of road')return tl(`بنهاية الشارع لف ${dw}`,`لە کۆتایی شەقام ${dw} بسوڕێوە`,`At the end of the road turn ${dw}`)+onto;
+  if(mo==='straight'||t==='new name'||t==='continue')return tl('استمر مستقيم','ڕاست بڕۆ','Continue straight')+onto;
+  return tl(`لف ${dw}`,`${dw} بسوڕێوە`,`Turn ${dw}`)+onto}
+const ARROW={straight:'M12 20V5M6 11l6-6 6 6',right:'M6 20v-6a4 4 0 0 1 4-4h9M14 5l5 5-5 5',left:'M18 20v-6a4 4 0 0 0-4-4H5M10 5l-5 5 5 5','slight right':'M8 20v-6l8-8M10 6h6v6','slight left':'M16 20v-6L8 6M14 6H8v6',
+  'sharp right':'M7 4v9l9 7M16 13v7H9','sharp left':'M17 4v9l-9 7M8 13v7h7',uturn:'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4',round:'M12 21v-5M12 16a4 4 0 1 0-4-4M8 12l-3-3M5 9v4h4',arrive:'M6 21V4M6 4h11l-2 4 2 4H6'};
+const arrowOf=st=>{const t=st.maneuver.type;if(t==='arrive')return ARROW.arrive;if(/roundabout|rotary/.test(t))return ARROW.round;return ARROW[st.maneuver.modifier]||ARROW.straight};
+const arrSvg=(st,sz=40)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${arrowOf(st)}"/></svg>`;
+// ---- الصوت: إضافة الجوال (APK) أو المتصفح
+function speak(t){if(RT.muted||!t)return;const lang=LG==='en'?'en-US':'ar-SA';if(LG==='ku')return;   // ماكو صوت كوردي بأغلب الجوالات
+  try{const P=window.Capacitor?.Plugins?.TextToSpeech;if(P){P.speak({text:t,lang,rate:1.0}).catch(()=>{});return}
+    if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang;speechSynthesis.speak(u)}}catch(e){}}
+const keepAwake=on=>{try{const K=window.Capacitor?.Plugins?.KeepAwake;if(K)on?K.keepAwake():K.allowSleep();else if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>RT.lock=l).catch(()=>{});else RT.lock?.release?.()}catch(e){}};
+// ---- طبقات الطريق على الخريطة
+function routeLayers(){if(!map.getStyle()||map.getSource('nav'))return;
+  map.addSource('navalt',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addSource('nav',{type:'geojson',data:{type:'FeatureCollection',features:[]},lineMetrics:true});
+  map.addLayer({id:'navalt',type:'line',source:'navalt',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':night?'#5b6f78':'#9fb1c2','line-width':7,'line-opacity':.85}});
+  map.addLayer({id:'nav-case',type:'line',source:'nav',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0b3d91','line-width':13}});
+  map.addLayer({id:'nav',type:'line',source:'nav',layout:{'line-cap':'round','line-join':'round'},paint:{'line-width':8,'line-gradient':['interpolate',['linear'],['line-progress'],0,'#2f80ff',1,'#3fa0ff']}});
+  map.addLayer({id:'nav-arrows',type:'symbol',source:'nav',layout:{'symbol-placement':'line','symbol-spacing':90,'text-field':'›','text-size':22,'text-keep-upright':false,'text-rotation-alignment':'map','text-font':(map.getStyle().layers.find(l=>l.type==='symbol'&&Array.isArray(l.layout?.['text-font']))||{}).layout?.['text-font']||['Noto Sans Regular']},paint:{'text-color':'#fff','text-opacity':.85}});
+  map.on('click','navalt',e=>{const i=+e.features[0]?.properties?.i;if(Number.isFinite(i))pickRoute(i)})}
+function drawRoutes(){routeLayers();const R=RT.routes,s=R[RT.sel];if(!map.getSource('nav'))return;
+  map.getSource('navalt').setData({type:'FeatureCollection',features:RT.on?[]:R.map((r,i)=>i===RT.sel?null:{type:'Feature',properties:{i},geometry:r.geometry}).filter(Boolean)});
+  map.getSource('nav').setData(s?{type:'Feature',properties:{},geometry:s.geometry}:{type:'FeatureCollection',features:[]});paintProg()}
+function paintProg(){if(!map.getLayer('nav'))return;const s=RT.routes[RT.sel];const f=RT.on&&s?Math.min(.999,Math.max(0,RT.prog/s.distance)):0;
+  map.setPaintProperty('nav','line-gradient',f>0.002?['step',['line-progress'],night?'#55636b':'#9aa7b0',f,'#2f80ff']:['interpolate',['linear'],['line-progress'],0,'#2f80ff',1,'#3fa0ff'])}
+// ---- جلب الطريق
+async function fetchRoutes(from,to){
+  for(const base of ROUTERS){try{const r=await fetch(`${base}${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson&steps=true&alternatives=true`);if(!r.ok)continue;
+    const j=await r.json();if(j.code==='Ok'&&j.routes?.length)return j.routes.map(prep)}catch(e){}}
+  throw new Error('route')}
+function prep(r){const c=r.geometry.coordinates,cum=[0];for(let i=1;i<c.length;i++)cum.push(cum[i-1]+m2(c[i-1],c[i]));
+  let acc=0;const steps=r.legs[0].steps.map(st=>{const o={...st,at:acc};acc+=st.distance;return o});return{...r,cum,steps}}
+// ---- معاينة الطريق
+async function startRoute(dest){
+  if(!meLL){toast(tl('ننتظر موقعك…','چاوەڕێی شوێنەکەتین…','Waiting for your location…'));return locate(15,()=>meLL&&startRoute(dest))}
+  if(openId||poiOpen)closeDetail();$('guest').hidden=true;$('cards').classList.add('off');
+  RT={...RT,dest:{name:dest.name||tl('المكان المختار','شوێنی هەڵبژێردراو','Selected place'),lat:+dest.lat,lng:+dest.lng,k:dest.k||'pin'},routes:[],sel:0,on:false};
+  const R=$('rSheet');R.hidden=false;R.innerHTML=`<div class="rhead"><span class="rdot"></span><div><small>${tl('إلى','بۆ','To')}</small><b>${esc(RT.dest.name)}</b></div><button class="x" id="rX">${ic('close',20)}</button></div><div class="rload"><i></i><i></i><i></i></div>`;
+  $('rX').onclick=endRoute;destMarker(RT.dest);
+  try{RT.routes=await fetchRoutes(meLL,[RT.dest.lng,RT.dest.lat])}catch(e){R.querySelector('.rload').outerHTML=`<p class="hint" style="text-align:center">${tl('ما قدرنا نحسب الطريق. تأكد من الإنترنت وحاول مرة ثانية.','نەمانتوانی ڕێگا حیساب بکەین. ئینتەرنێت بپشکنە.','Couldn’t get a route. Check your internet and try again.')}</p><button class="btn ghost" id="rRetry">${tl('حاول مرة ثانية','دووبارە هەوڵ بدەرەوە','Try again')}</button>`;$('rRetry').onclick=()=>startRoute(RT.dest);return}
+  drawRoutes();drawPreview();fitRoute()}
+function fitRoute(){const s=RT.routes[RT.sel];if(!s)return;const b=new maplibregl.LngLatBounds(meLL,meLL);s.geometry.coordinates.forEach(c=>b.extend(c));
+  map.fitBounds(b,{padding:{top:90,bottom:($('rSheet').offsetHeight||260)+30,left:40,right:40},pitch:0,bearing:0,duration:1200,maxZoom:16.5})}
+function pickRoute(i){RT.sel=i;drawRoutes();drawPreview()}
+function drawPreview(){const R=$('rSheet'),best=Math.min(...RT.routes.map(r=>r.duration));
+  const al=nearAlerts(RT.routes[RT.sel]).length;
+  R.innerHTML=`<div class="rhead"><span class="rdot"></span><div><small>${tl('إلى','بۆ','To')}</small><b>${esc(RT.dest.name)}</b></div><button class="x" id="rX">${ic('close',20)}</button></div>
+  <div class="ropts">${RT.routes.map((r,i)=>`<button class="ropt ${i===RT.sel?'on':''}" data-i="${i}"><b>${fmtT(r.duration)}</b><span>${fmtD(r.distance)}</span>${r.duration===best?`<em>${tl('الأسرع','خێراترین','Fastest')}</em>`:''}${esc(r.legs[0].summary||'')?`<small>${tl('عبر','بە','via')} ${esc(r.legs[0].summary)}</small>`:''}</button>`).join('')}</div>
+  ${al?`<div class="ralert">${ic('alert',16)} ${al} ${tl('بلاغ على هذا الطريق (زحمة، سيطرة…)','ڕاپۆرت لەسەر ئەم ڕێگایە','report(s) on this route')}</div>`:''}
+  <div class="rmeta">${tl('توصل الساعة','دەگەیت لە','Arrive at')} <b>${clock(RT.routes[RT.sel].duration)}</b> · ${tl('بدون زحمة مباشرة','بێ قەرەباڵغی ڕاستەوخۆ','no live traffic')}</div>
+  <button class="btn go" id="rGo">${ic('nav',22,2.4)} ${tl('ابدأ','دەست پێبکە','Start')}</button>
+  <button class="link dark" id="rExt">${tl('أو افتح بقوقل ماب / ويز','یان لە گووگڵ ماپ / Waze بیکەرەوە','Or open in Google Maps / Waze')}</button>`;
+  $('rX').onclick=endRoute;R.querySelector('.ropts').onclick=e=>{const b=e.target.closest('[data-i]');if(b)pickRoute(+b.dataset.i)};
+  $('rGo').onclick=beginNav;$('rExt').onclick=()=>{const d=RT.dest;endRoute();goTo({...d},true)}}
+let dMk=null;function destMarker(d){dMk?.remove();const el=document.createElement('div');el.className='dmk';el.innerHTML=`<span>${ic(d.k&&KI[d.k]?KI[d.k]:'flag',20,2.3)}</span>`;dMk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([d.lng,d.lat]).addTo(map)}
+// ---- الملاحة خطوة بخطوة
+function beginNav(){const s=RT.routes[RT.sel];if(!s)return;RT.on=true;RT.follow=true;RT.said={};RT.alertSaid={};RT.prog=0;RT.idx=0;RT.t0=Date.now();
+  $('rSheet').hidden=true;document.body.classList.add('navmode');if(me){me.setPitchAlignment('viewport');me.setRotationAlignment('viewport');me.setRotation(0);me.getElement().classList.add('puck')}$('navUI').hidden=false;drawRoutes();keepAwake(true);startWatch();
+  if(window.Capacitor?.Plugins?.TextToSpeech===undefined&&!window.speechSynthesis&&!RT.muted&&LG!=='ku')toast(tl('الصوت مو مدعوم بهذا الجهاز','دەنگ پشتگیری ناکرێت','Voice isn’t supported here'));
+  speak(say(s.steps[0])+'. '+(s.steps[1]?tl('بعدها ','دواتر ','Then ')+say(s.steps[1]):''));navUpdate(null,true)}
+function endRoute(){if(me&&me.getElement().classList.contains('puck')){me.getElement().classList.remove('puck');me.setPitchAlignment('map');me.setRotationAlignment('map');if(lastHead!=null)me.setRotation(lastHead)}RT.on=false;RT.routes=[];RT.dest=null;$('rSheet').hidden=true;$('navUI').hidden=true;document.body.classList.remove('navmode');dMk?.remove();dMk=null;keepAwake(false);
+  try{window.speechSynthesis?.cancel()}catch(e){}drawRoutes();if(mode==='guest'){$('guest').hidden=false;$('cards').classList.remove('off');map.easeTo({pitch:P3(),bearing:-12,zoom:Math.min(map.getZoom(),15),padding:{top:0,bottom:0,left:0,right:0},duration:900})}}
+// نقطة على الطريق: أقرب قطعة لمكانك
+function snap(p){const s=RT.routes[RT.sel],c=s.geometry.coordinates;let best=1e9,bi=0,bt=0;const from=Math.max(0,(RT.idx||0)-30),to=Math.min(c.length-1,(RT.idx||0)+120);
+  const scan=(a,b)=>{for(let i=a;i<b;i++){const A=c[i],B=c[i+1],kx=Math.cos(A[1]*Math.PI/180)*111320,ky=110540;const ax=(B[0]-A[0])*kx,ay=(B[1]-A[1])*ky,px=(p[0]-A[0])*kx,py=(p[1]-A[1])*ky;
+    const L=ax*ax+ay*ay,t=L?Math.max(0,Math.min(1,(px*ax+py*ay)/L)):0,dx=px-t*ax,dy=py-t*ay,d=Math.hypot(dx,dy);if(d<best){best=d;bi=i;bt=t}}};
+  scan(from,to);if(best>80)scan(0,c.length-1);RT.idx=bi;return{off:best,along:s.cum[bi]+bt*(s.cum[bi+1]-s.cum[bi]),i:bi}}
+function navUpdate(p,first){if(!RT.on)return;const s=RT.routes[RT.sel];if(!s||!meLL)return;
+  const sn=snap(meLL);RT.prog=sn.along;paintProg();
+  // طلعت من الطريق؟ نحسب طريق جديد
+  if(sn.off>45){RT.off++;if(RT.off>=2&&Date.now()-RT.lastReroute>12000){RT.lastReroute=Date.now();RT.off=0;reroute();return}}else RT.off=0;
+  const left=s.distance-RT.prog;
+  if(m2(meLL,[RT.dest.lng,RT.dest.lat])<35||left<25){arrived();return}
+  const nx=s.steps.findIndex(st=>st.at>RT.prog+3),st=nx>=0?s.steps[nx]:s.steps[s.steps.length-1],dTo=Math.max(0,(nx>=0?st.at:s.distance)-RT.prog),after=nx>=0?s.steps[nx+1]:null;
+  const remT=s.duration*(left/s.distance);
+  $('nArr').innerHTML=arrSvg(st,44);$('nDist').textContent=fmtD(dTo);$('nTxt').textContent=say(st);
+  $('nNext').hidden=!after||dTo>400;if(after)$('nNext').innerHTML=`${tl('بعدها','دواتر','Then')} ${arrSvg(after,18)} ${esc(say(after))}`;
+  $('nEta').textContent=fmtT(remT);$('nLeft').textContent=fmtD(left);$('nClock').textContent=clock(remT);
+  const sp=p?.coords?.speed;$('nSpeed').hidden=!(sp>=0);if(sp>=0)$('nSpeed').querySelector('b').textContent=Math.round(sp*3.6);
+  // الصوت قبل المنعطف: 500 متر، 150 متر، وهسه
+  const key=nx+'';for(const [lim,tag] of [[500,'a'],[150,'b'],[35,'c']])if(dTo<=lim&&!RT.said[key+tag]&&!(tag==='a'&&dTo<200)){RT.said[key+tag]=1;
+    speak(tag==='c'?say(st):tl(`بعد ${fmtD(dTo)}، `,`دوای ${fmtD(dTo)}، `,`In ${fmtD(dTo)}, `)+say(st));break}
+  alertAhead(s,sn);
+  // الكاميرا تلحكك 3D
+  if(RT.follow){let br=p?.coords?.heading;if(!(p?.coords?.speed>1.5)||br==null||isNaN(br)){const c=s.geometry.coordinates,j=Math.min(c.length-1,sn.i+3);br=bearing(meLL,c[j])}
+    const z=p?.coords?.speed>16?15.6:p?.coords?.speed>9?16.4:17.2;
+    map.easeTo({center:meLL,bearing:br,pitch:62,zoom:z,padding:{top:Math.round(innerHeight*.42),bottom:90,left:0,right:0},duration:first?1200:900,easing:t=>t})}}
+const bearing=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r),x=Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r);return(Math.atan2(y,x)/r+360)%360};
+async function reroute(){toast(tl('نحسب طريق جديد…','ڕێگای نوێ حیساب دەکەین…','Rerouting…'));speak(tl('نحسب طريق جديد','ڕێگای نوێ','Rerouting'));
+  try{const r=await fetchRoutes(meLL,[RT.dest.lng,RT.dest.lat]);RT.routes=r;RT.sel=0;RT.idx=0;RT.said={};drawRoutes();navUpdate(null)}catch(e){}}
+function arrived(){speak(tl('وصلت للمكان','گەیشتیت','You have arrived'));const d=RT.dest;
+  $('navUI').hidden=true;modal(`<div class="arrived"><span>${ic('flag',34,2.2)}</span><h3>${tl('وصلت!','گەیشتیت!','You’ve arrived!')}</h3><p class="hint">${esc(d.name)}</p></div>`);endRoute()}
+// ---- بلاغات الطريق (مثل ويز): زحمة، حادث، شرطة، سيطرة، طريق مسدود، خطر
+const ALT={jam:['زحمة','قەرەباڵغی','Traffic jam','#e11d48','car'],accident:['حادث','ڕووداو','Accident','#f97316','crash'],police:['شرطة','پۆلیس','Police','#2563eb','shield'],
+  checkpoint:['سيطرة','خاڵی پشکنین','Checkpoint','#7c3aed','barrier'],closed:['طريق مسدود','ڕێگا داخراوە','Road closed','#475569','noentry'],hazard:['خطر بالطريق','مەترسی','Hazard','#ca8a04','warn']};
+const ALIVE=60*60000;let alerts=[];
+const liveAlerts=()=>alerts.filter(a=>Date.now()-(a.at||0)<ALIVE&&ALT[a.type]);
+function alertGeo(){return{type:'FeatureCollection',features:liveAlerts().map(a=>({type:'Feature',properties:{t:a.type,id:a._id},geometry:{type:'Point',coordinates:[+a.lng,+a.lat]}}))}}
+function alertLayers(){if(!map.getStyle()||map.getSource('alerts'))return;for(const k in ALT)if(!map.hasImage('al-'+k))map.addImage('al-'+k,badgeImage(ALT[k][3],ALT[k][4]),{pixelRatio:2});
+  map.addSource('alerts',{type:'geojson',data:alertGeo()});
+  map.addLayer({id:'alerts',type:'symbol',source:'alerts',layout:{'icon-image':['concat','al-',['get','t']],'icon-anchor':'bottom','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],9,.45,14,.75,17,.95]}});
+  map.on('click','alerts',e=>{const f=e.features[0];if(!f)return;const a=alerts.find(x=>x._id===f.properties.id);if(!a)return;const T=ALT[a.type];
+    modal(`<div class="altm" style="--c:${T[3]}"><span>${ic(T[4],30,2.2)}</span><h3>${T[LI]}</h3><p class="hint">${relT(a.at)}${a.n>1?' · '+a.n+tl(' بلاغات',' ڕاپۆرت',' reports'):''}</p></div>`)})}
+function drawAlerts(){alertLayers();map.getSource('alerts')?.setData(alertGeo())}
+const nearAlerts=r=>{if(!r)return[];const c=r.geometry.coordinates;return liveAlerts().filter(a=>{for(let i=0;i<c.length;i+=3)if(m2(c[i],[+a.lng,+a.lat])<60)return true;return false})};
+function alertAhead(s,sn){const c=s.geometry.coordinates;for(const a of liveAlerts()){if(RT.alertSaid[a._id])continue;const p=[+a.lng,+a.lat];
+  for(let i=sn.i;i<Math.min(c.length,sn.i+400);i+=2){if(m2(c[i],p)<50){const d=s.cum[i]-RT.prog;if(d>0&&d<400){RT.alertSaid[a._id]=1;const T=ALT[a.type];
+    $('nAlert').hidden=false;$('nAlert').style.setProperty('--c',T[3]);$('nAlert').innerHTML=`${ic(T[4],20,2.2)} ${T[LI]} · ${fmtD(d)}`;clearTimeout(RT.at);RT.at=setTimeout(()=>$('nAlert').hidden=true,9000);
+    speak(tl(`انتبه، ${T[0]} بعد ${fmtD(d)}`,'',`Caution, ${T[2]} in ${fmtD(d)}`))}break}}}}
+function reportRoad(){const html=`<h3>${tl('شنو بالطريق؟','چی لە ڕێگادایە؟','What’s on the road?')}</h3><p class="hint">${tl('ينحط بمكانك هسه، ويطلع للكل لمدة ساعة.','لە شوێنی ئێستات دادەنرێت و بۆ ماوەی کاتژمێرێک دەردەکەوێت.','Placed at your location, visible to everyone for an hour.')}</p>
+  <div class="altgrid">${Object.entries(ALT).map(([k,T])=>`<button data-t="${k}" style="--c:${T[3]}"><span>${ic(T[4],26,2.2)}</span>${T[LI]}</button>`).join('')}</div>`;modal(html);
+  $('mBody').querySelector('.altgrid').onclick=async e=>{const b=e.target.closest('[data-t]');if(!b)return;if(!meLL)return toast(tl('ما عرفنا مكانك','شوێنەکەت نەزانرا','Location unknown'));
+    const near=liveAlerts().find(a=>a.type===b.dataset.t&&m2(meLL,[+a.lng,+a.lat])<120);
+    try{const uid=await Auth.anon();if(near)await DB.update('alerts',near._id,{n:(near.n||1)+1,at:Date.now()});else await DB.add('alerts',{type:b.dataset.t,lat:+meLL[1].toFixed(5),lng:+meLL[0].toFixed(5),uid,n:1,at:Date.now()});
+      $('modal').hidden=true;tick();toast(tl('وصل ✓ شكرًا، ينفع الكل','گەیشت ✓ سوپاس','Thanks ✓ reported'))}catch(err){toast(errMsg(err))}}}
+// ---- البحث عن أي مكان (عنوان، شارع، منطقة)
+let wT=null,wLast=0;
+function openWhere(){if(openId||poiOpen)closeDetail();$('guest').hidden=true;$('wSheet').hidden=false;$('wq').value='';$('wRes').innerHTML=whereLocal('');setTimeout(()=>$('wq').focus(),60)}
+function closeWhere(){$('wSheet').hidden=true;if(mode==='guest'&&!RT.dest)$('guest').hidden=false}
+function whereLocal(q){const n=nrm(q),o=origin();const items=[...shops.map(s=>({name:s.name,k:'sarafa',lat:+s.lat,lng:+s.lng})),...userPlaces.map(x=>({name:x.name,k:x.cat,lat:+x.lat,lng:+x.lng}))]
+    .filter(x=>!n||nrm(x.name).includes(n)).map(x=>({...x,km:dist(o,[x.lng,x.lat])})).sort((a,b)=>a.km-b.km).slice(0,n?6:4);
+  const rec=n?[]:recent().slice(0,4);
+  return (rec.length?`<div class="wl">${tl('شفتها مؤخرًا','دواتر بینیوتن','Recent')}</div>`+rec.map(r=>wRow({name:r.name,k:r.id?'sarafa':r.k,lat:r.lat,lng:r.lng})).join(''):'')+
+    (items.length?`<div class="wl">${n?tl('بالتطبيق','لە ئەپەکەدا','In the app'):tl('قريب منك','نزیکت','Near you')}</div>`+items.map(wRow).join(''):'')}
+const wRow=(x,sub)=>`<button class="wrow" data-lat="${x.lat}" data-lng="${x.lng}" data-name="${esc(x.name)}" data-k="${esc(x.k||'')}"><span class="ico" style="--c:${KC[x.k]||'#475569'}">${ic(KC[x.k]?KI[x.k]:'gmap',20)}</span><span class="t"><b>${esc(x.name)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${meLL?`<span class="km">${fmtD(m2(meLL,[x.lng,x.lat]))}</span>`:''}</button>`;
+async function whereSearch(q){if(q.trim().length<3){$('wRes').innerHTML=whereLocal(q);return}
+  const local=whereLocal(q);$('wRes').innerHTML=local+`<div class="wl">${tl('بالخريطة','لە نەخشەدا','On the map')}</div><div class="rload"><i></i><i></i><i></i></div>`;
+  const wait=Math.max(0,1100-(Date.now()-wLast));await new Promise(r=>setTimeout(r,wait));wLast=Date.now();
+  try{const o=origin(),vb=[o[0]-1.2,o[1]+1.2,o[0]+1.2,o[1]-1.2].join(',');
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&countrycodes=iq&limit=8&viewbox=${vb}&accept-language=${LG==='ku'?'ckb,ar':LG}`);const j=await r.json();
+    if($('wq').value!==q)return;
+    $('wRes').innerHTML=local+`<div class="wl">${tl('بالخريطة','لە نەخشەدا','On the map')}</div>`+(j.length?j.map(x=>{const parts=String(x.display_name).split(',');return wRow({name:x.name||parts[0],lat:+x.lat,lng:+x.lon},parts.slice(1,4).join('،'))}).join(''):`<p class="hint" style="text-align:center">${tl('ما لكينا شي بهالاسم','هیچ نەدۆزرایەوە','Nothing found')}</p>`)}
+  catch(e){$('wRes').innerHTML=local+`<p class="hint" style="text-align:center">${tl('البحث يحتاج إنترنت','گەڕان ئینتەرنێتی دەوێت','Search needs internet')}</p>`}}
+$('wq').addEventListener('input',()=>{clearTimeout(wT);const q=$('wq').value;wT=setTimeout(()=>whereSearch(q),450)});
+$('wRes').onclick=e=>{const b=e.target.closest('.wrow');if(!b)return;closeWhere();startRoute({name:b.dataset.name,lat:+b.dataset.lat,lng:+b.dataset.lng,k:b.dataset.k||null})};
+$('wBack').onclick=closeWhere;$('whereBtn').onclick=openWhere;$('repBtn').onclick=reportRoad;$('nRep').onclick=reportRoad;
+// ---- ضغطة طويلة على الخريطة: «وديني هنا»
+let lp=null;const lpCancel=()=>{clearTimeout(lp);lp=null};
+map.on('touchstart',e=>{if(e.originalEvent.touches?.length>1||mode!=='guest'||RT.on)return;lpCancel();const ll=e.lngLat;lp=setTimeout(()=>{lp=null;tick();dropPin(ll)},650)});
+map.on('touchmove',lpCancel);map.on('touchend',lpCancel);map.on('dragstart',lpCancel);
+map.on('contextmenu',e=>{if(mode==='guest'&&!RT.on)dropPin(e.lngLat)});
+function dropPin(ll){destMarker({lat:ll.lat,lng:ll.lng,k:null});modal(`<h3>${tl('هذا المكان','ئەم شوێنە','This place')}</h3><p class="hint" dir="ltr" style="text-align:center">${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</p>
+  <button class="btn" id="pinGo">${ic('nav',20,2.4)} ${tl('وديني هنا','بمبە ئێرە','Take me here')}</button><button class="btn ghost" id="pinShare">${ic('share',18)} ${tl('شارك المكان','هاوبەشی بکە','Share location')}</button>`);
+  $('pinGo').onclick=()=>{$('modal').hidden=true;startRoute({lat:ll.lat,lng:ll.lng})};
+  $('pinShare').onclick=()=>{const t=`https://maps.google.com/?q=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
+  $('mClose').addEventListener('click',()=>{if(!RT.dest){dMk?.remove();dMk=null}},{once:true})}
+// ---- أزرار الملاحة
+$('nEnd').onclick=()=>{endRoute();toast(tl('انتهت الملاحة','ڕێنمایی کۆتایی هات','Navigation ended'))};
+$('nMute').onclick=()=>{RT.muted=!RT.muted;ls.set('navMute',RT.muted);$('nMute').classList.toggle('off',RT.muted);if(RT.muted)try{speechSynthesis.cancel()}catch(e){}toast(RT.muted?tl('الصوت مطفي','دەنگ کوژاوەتەوە','Voice off'):tl('الصوت شغال','دەنگ هەڵکراوە','Voice on'))};
+$('nMute').classList.toggle('off',RT.muted);
+$('nCenter').onclick=()=>{RT.follow=true;$('nCenter').hidden=true;navUpdate(null,true)};
+$('nOver').onclick=()=>{RT.follow=false;$('nCenter').hidden=false;const s=RT.routes[RT.sel];if(!s)return;const b=new maplibregl.LngLatBounds(meLL,meLL);s.geometry.coordinates.forEach(c=>b.extend(c));map.fitBounds(b,{padding:{top:200,bottom:140,left:40,right:40},pitch:0,bearing:0,duration:1000})};
+map.on('dragstart',e=>{if(RT.on&&e.originalEvent){RT.follow=false;$('nCenter').hidden=false}});
+map.on('style.load',()=>{setTimeout(()=>{routeLayers();drawRoutes();drawAlerts()},50)});
+navTick=p=>{if(RT.on)navUpdate(p)};
+
 // ===================== إعدادات من لوحة التحكم =====================
 function applyCfg(){
   const on=k=>cfg.tabs?.[k]!==false;
@@ -988,6 +1175,7 @@ $('goOwner').disabled=$('goGuest').disabled=true;
     DB.watch('config',{},rows=>{const c=rows.find(r=>r._id==='app');cfg={...CFG0,...(c||{})};cfg.tabs={...CFG0.tabs,...(c?.tabs||{})};delete cfg._id;applyCfg();if(mode==='guest')renderGuest()});
     DB.watch('hidePoi',{},rows=>{hiddenPoi=new Set(rows.map(r=>r.key||r._id));dedC.key='';if(mode==='guest')refreshPois()});
     DB.watch('places',{},r=>{allPlaces=r;filterPlaces()});
+    DB.watch('alerts',{},r=>{alerts=r;drawAlerts()});setInterval(()=>drawAlerts(),60000);
     $('goOwner').disabled=$('goGuest').disabled=false;loadMe();
     DB.query('shops',{}).then(r=>{const v=r.filter(visible),o=v.filter(s=>status(s).open===true).length;
       const np=Object.keys(PS.items).length;$('miniStats').innerHTML=(v.length?`<div><b>${v.length}</b>صرافة مسجلة</div><div><b>${o}</b>مفتوحة هسه</div>`:'')+(np?`<div><b>${np.toLocaleString('en')}</b>مكان على الخريطة</div>`:'')}).catch(()=>{});

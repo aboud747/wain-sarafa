@@ -164,7 +164,13 @@ const ICONS={
   verified:'<path d="M12 2.5l2.4 1.8 3 .1.9 2.8 2.3 1.9-1 2.9 1 2.9-2.3 1.9-.9 2.8-3 .1L12 21.5l-2.4-1.8-3-.1-.9-2.8-2.3-1.9 1-2.9-1-2.9 2.3-1.9.9-2.8 3-.1z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/>',
   heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
-  flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
+  flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>',
+  alert:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/>',warn:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5M3.5 16h17M7 19.5v-3.5M17 19.5v-3.5"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
+  crash:'<path d="M4 17v-4l2-4h7l2 4v4M3 17h13"/><path d="M17 4l1.5 3 3-1-1.5 3 2.5 2"/>',
+  shield:'<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v5M12 15.8v.2"/>',
+  barrier:'<rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M7 8l-3 5M12 8l-3 5M17 8l-3 5M21 8l-3 5M6 13v7M18 13v7"/>',
+  noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
@@ -239,7 +245,9 @@ const confirmBtn=(el,txt='متأكد؟')=>{if(el.dataset.sure==='1')return true;
 function modal(html){$('mbox').innerHTML=html+'<button class="btn ghost" id="mClose" style="margin-top:10px">سد</button>';$('modal').hidden=false;$('mClose').onclick=()=>$('modal').hidden=true}
 $('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true};
 
-let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[],feedback=[];let userQ='',userF='all';
+let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[],feedback=[],roadAlerts=[];
+const ALN={jam:'زحمة',accident:'حادث',police:'شرطة',checkpoint:'سيطرة',closed:'طريق مسدود',hazard:'خطر بالطريق'};
+const liveRoad=()=>roadAlerts.filter(a=>Date.now()-(a.at||0)<3600000);let userQ='',userF='all';
 let tab='home',sel=null,lay={sarafa:true,bank:true,atm:true,fuel:true,mech:true,base:true};
 let night=ls.get('adNight',false),is3d=ls.get('ad3d',true);
 document.body.classList.toggle('night',night);
@@ -349,6 +357,7 @@ function draw(anim){
       ${x.col==='shops'?`<div class="qinfo">${x.phone?`<span dir="ltr">${esc(x.phone)}</span>`:''}${svcNames(x).length?' · '+svcNames(x).map(esc).join('، '):''}${hoursTxt(x)?' · '+hoursTxt(x):''}</div>`:''}
       <div class="qbtn"><button class="btn sm" data-q="ok">${ic('check',16)} موافقة</button><button class="btn sm ghost" data-q="see">${ic('eye',16)} شوف</button><button class="btn sm ghost r" data-q="no">${ic('close',16)} رفض</button></div></div>`).join('')}</div>`
       :(reports.length?'':`<div class="empty big"><span>${ic('check',40,1.8)}</span><b>ماكو شي ينتظر</b><p class="mut">كل شي موافق عليه. أي إضافة جديدة تطلع هنا.</p></div>`);
+    if(liveRoad().length)h+=`<h3>بلاغات الطريق آخر ساعة (${liveRoad().length})</h3><p class="mut sm">تطلع للكل على الخريطة وتختفي وحدها بعد ساعة. امسح أي بلاغ كاذب.</p><div class="list">${liveRoad().sort((a,b)=>(b.at||0)-(a.at||0)).map(a=>`<div class="row" data-road="${esc(a._id)}"><span class="kico" style="--c:#ea580c">${ic('pin',18)}</span><div class="rn"><b>${ALN[a.type]||a.type}${a.n>1?' ×'+a.n:''}</b><small>${esc(near(a))} · ${relT(a.at)}</small></div><button class="btn sm ghost r" data-roaddel="${esc(a._id)}">مسح</button></div>`).join('')}</div>`;
     if(reports.length)h+=`<h3>بلاغات الزبائن (${reports.length})</h3><div class="list">${[...reports].sort((a,b)=>(b.at||0)-(a.at||0)).map(r=>`<div class="qcard rep" data-rid="${esc(r._id)}">
       <div class="qtop">${kico(KC[r.k]?r.k:'fuel',20)}<div class="qn"><b>${esc(r.name||'بدون اسم')}</b><small>${KN[r.k]||''} · ${r.at?relT(r.at):''}</small></div><span class="st c">${esc(r.reason||'')}</span></div>
       ${r.note?`<div class="qinfo">«${esc(r.note)}»</div>`:''}
@@ -401,6 +410,8 @@ function draw(anim){
 function rowHTML(x){return `<div class="row ${sel&&sel.col===x.col&&sel.id===x._id?'on':''}" data-col="${x.col}" data-id="${esc(x._id)}">${kico(x.k)}<div class="rn"><b>${esc(x.name||'بدون اسم')}</b><small>${KN[x.k]} · ${esc(near(x))}${x.t?' · '+relT(x.t):''}</small></div>${badge(x)}</div>`}
 function bindPanel(){
   const P=$('pbody');
+  P.querySelectorAll('[data-roaddel]').forEach(b=>b.onclick=e=>{e.stopPropagation();act(()=>DB.del('alerts',b.dataset.roaddel),'انمسح البلاغ')});
+  P.querySelectorAll('[data-road]').forEach(r=>r.onclick=e=>{if(e.target.dataset.roaddel)return;const a=roadAlerts.find(x=>x._id===r.dataset.road);if(a)fly(a,16)});
   P.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick=()=>act(()=>DB.del('feedback',b.dataset.fbdel),'انمسح'));
   P.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>$('tabs').querySelector(`[data-t=${b.dataset.go}]`).click());
   P.querySelectorAll('.row[data-col]').forEach(r=>r.onclick=()=>openItem(r.dataset.col,r.dataset.id,true));
@@ -558,6 +569,7 @@ function start(){if(started)return;started=true;me=Auth.uid();
   DB.watch('users',{},r=>{users=r;refresh()});
   DB.watch('reports',{},r=>{reports=r;refresh()});
   DB.watch('feedback',{},r=>{feedback=r;refresh()});
+  DB.watch('alerts',{},r=>{roadAlerts=r;refresh()});
   DB.watch('hidePoi',{},r=>{hides=new Map(r.map(x=>[x.key||x._id,{...x,key:x.key||x._id}]));refresh()});
   DB.watch('config',{},r=>{const c=r.find(x=>x._id==='app');cfg={requireApproval:true,tabs:{},...(c||{})};delete cfg._id;if(tab!=='cfg')draw()});
   fetch('data/places-iraq.json').then(r=>r.json()).then(a=>{base=a.map(x=>({...x,key:placeKey(x)}));refresh()}).catch(()=>{});

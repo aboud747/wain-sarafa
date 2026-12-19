@@ -126,7 +126,9 @@
 </div>
 <div class="demo" id="demo" hidden>نسخة تجريبية</div>
 <div class="notice g" id="notice" hidden></div>
+<button class="where" id="whereBtn" hidden><span class="i" data-ic="search" data-sz="20"></span><span>وين تريد تروح؟</span><b class="i" data-ic="nav" data-sz="18"></b></button>
 <div class="mapctl" id="mapctl" hidden>
+  <button id="repBtn" class="rep" aria-label="بلّغ عن الطريق" hidden><span class="i" data-ic="alert" data-sz="22"></span></button>
   <button id="btn3d" aria-label="عرض ثلاثي الأبعاد">3D</button>
   <button id="compass" aria-label="رجّع الشمال فوق"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l4 10h-8z" fill="#d92d2d"/><path d="M12 22l-4-10h8z" fill="currentColor" opacity=".5"/></svg></button>
 </div>
@@ -213,6 +215,22 @@
 </form>
 
 <!-- ===== السائق: تفاصيل الصرافة ===== -->
+<!-- ===== البحث عن أي مكان ===== -->
+<div class="wsheet" id="wSheet" hidden>
+  <div class="wtop"><button class="ib" id="wBack" aria-label="رجوع"><span class="i" data-ic="back"></span></button><input class="f" id="wq" placeholder="ابحث عن شارع، منطقة، أو مكان" autocomplete="off"></div>
+  <div class="wres" id="wRes"></div>
+</div>
+<!-- ===== معاينة الطريق ===== -->
+<div class="sheet rsheet" id="rSheet" hidden></div>
+<!-- ===== الملاحة ===== -->
+<div id="navUI" hidden>
+  <div class="ntop"><div class="nmain"><span class="narr" id="nArr"></span><div><b id="nDist"></b><span id="nTxt"></span></div></div><div class="nnext" id="nNext" hidden></div></div>
+  <div class="nalert" id="nAlert" hidden></div>
+  <div class="nspeed" id="nSpeed" hidden><b>0</b><small>كم/س</small></div>
+  <div class="nside"><button id="nRep" class="rep" aria-label="بلّغ عن الطريق"><span class="i" data-ic="alert" data-sz="22"></span></button><button id="nOver" aria-label="شوف الطريق كله"><span class="i" data-ic="map" data-sz="20"></span></button><button id="nMute" aria-label="الصوت"><span class="i" data-ic="mic" data-sz="20"></span></button></div>
+  <button class="ncenter" id="nCenter" hidden><span class="i" data-ic="nav" data-sz="18"></span>رجوع للمسار</button>
+  <div class="nbot"><button class="nend" id="nEnd" aria-label="إنهاء"><span class="i" data-ic="close" data-sz="22"></span></button><div class="neta"><b id="nEta"></b><span><span id="nLeft"></span> · <span id="nClock"></span></span></div></div>
+</div>
 <div class="sheet" id="detail" hidden style="max-height:70vh">
   <button class="x" id="dClose" aria-label="إغلاق"><span class="i" data-ic="close"></span></button>
   <div id="dBody"></div>
@@ -229,7 +247,7 @@
   <div class="lbl">المدينة</div>
   <select class="f sel" id="stCity"></select>
   <div class="lbl">زر «وديني» يفتح بـ</div>
-  <div class="seg" id="stNav"><button data-v="ask">اسألني كل مرة</button><button data-v="g">قوقل ماب</button><button data-v="w">ويز</button><button data-v="o">غيره</button></div>
+  <div class="seg" id="stNav"><button data-v="ask">اسألني كل مرة</button><button data-v="a">التطبيق</button><button data-v="g">قوقل ماب</button><button data-v="w">ويز</button><button data-v="o">غيره</button></div>
   <div class="lbl">اللغة</div>
   <div class="seg langs2" data-noi18n><button data-l="ar">عربي</button><button data-l="ku">کوردی</button><button data-l="en">English</button></div>
   <div class="lbl">الشكل</div>
