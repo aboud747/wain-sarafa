@@ -626,3 +626,9 @@ body:has(#whereBtn:not([hidden])) .demo,body:has(#whereBtn:not([hidden])) .notic
 .best .bi{width:40px;height:40px;border-radius:13px}
 .best b{font-size:var(--t-m)}.best small{font-size:var(--t-xs)}
 #guest .addpl{margin-bottom:var(--s3)}
+/* QR، حذف الحساب */
+.qrimg{border-radius:var(--r-m);overflow:hidden;margin:6px 0 10px;background:var(--g2);min-height:120px;display:grid;place-items:center}
+.qrimg img{width:100%;display:block}
+.btn.danger{background:var(--bad);box-shadow:none}
+.acdel{display:block;font-size:12px;padding:2px 0;margin-top:2px;color:var(--bad)!important;text-align:start}
+.qrbtn{display:flex;gap:6px;align-items:center;justify-content:center}

@@ -156,7 +156,9 @@
   <div class="lbl">خدماتك</div>
   <div class="deps" id="hSvc"></div>
   <div class="row2" style="margin-top:12px"><button class="btn ghost" id="hEdit">تعديل البيانات</button><button class="btn ghost" id="hMove">تغيير المكان</button></div>
+  <button class="btn ghost sm qrbtn" id="hQr" style="margin-top:8px"><span class="i" data-ic="qr" data-sz="18"></span>ملصق QR لمحلك (اطبعه وعلّقه)</button>
   <button class="btn ghost sm" id="hAdmin" hidden style="margin-top:8px">لوحة تحكم الإدارة</button>
+  <button class="link dark" id="hDel" style="margin-top:6px">احذف حسابي</button>
 </div>
 
 <!-- ===== صاحب المحل: المكان ===== -->
@@ -264,8 +266,10 @@
   <p class="hint" style="margin:-4px 0 10px">«تلقائي» يصير ليلي من 6 المسا لـ6 الصبح.</p>
   <label class="chk"><input type="checkbox" id="stBig"> خط كبير وأزرار أكبر (للسياقة)</label>
   <button class="btn ghost sm" id="stShare" style="margin-top:8px">شارك التطبيق ويا أصدقائك</button>
+  <button class="btn ghost sm" id="stInvite" style="margin-top:8px">صرافتك مو موجودة؟ ادعوها تسجل</button>
   <button class="btn ghost sm" id="stFb" style="margin-top:8px">اقتراحاتك وملاحظاتك</button>
   <button class="btn ghost sm" id="stAbout" style="margin-top:8px">عن التطبيق</button>
+  <a class="link dark" id="stPriv" href="privacy.html" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:6px">سياسة الخصوصية</a>
 </div>
 
 <!-- ===== لوحة تحكم الإدارة ===== -->
@@ -284,6 +288,7 @@
 
 <script src="config.js"></script>
 <script src="lib/maplibre-gl.js"></script>
+<script src="lib/qrcode.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>

@@ -673,9 +673,10 @@ $('stClose').onclick=()=>{$('settings').hidden=true;if(mode==='guest'&&!openId)$
 let meProf=null;
 async function loadMe(){const u=Auth.uid();meProf=u?await DB.get('users',u).catch(()=>null):null;if(meProf?.favs){const m=[...new Set([...favs(),...meProf.favs])];ls.set('favs',m);if(m.length!==meProf.favs.length)DB.update('users',u,{favs:m}).catch(()=>{})}if(!$('settings').hidden)drawAcct()}
 function drawAcct(){const u=Auth.uid(),b=$('stAcct');
-  b.innerHTML=u?`<span class="av">${esc((meProf?.name||'؟').trim().charAt(0))}</span><div><b>${esc(meProf?.name||'حسابي')}</b><small dir="ltr">${esc(meProf?.phone||(DEMO?u:''))}</small></div><button class="btn ghost sm" id="stOut">تسجيل خروج</button>`
+  b.innerHTML=u?`<span class="av">${esc((meProf?.name||'؟').trim().charAt(0))}</span><div><b>${esc(meProf?.name||'حسابي')}</b><small dir="ltr">${esc(meProf?.phone||(DEMO?u:''))}</small><button class="link dark acdel" id="stDel">احذف حسابي</button></div><button class="btn ghost sm" id="stOut">تسجيل خروج</button>`
     :`<span class="av g">${ic('nav',18)}</span><div><b>داخل كزائر</b><small>سوّ حساب حتى تنحفظ إعداداتك</small></div><button class="btn sm" id="stSign">سوّ حساب</button>`;
   if($('stOut'))$('stOut').onclick=async()=>{await Auth.signOut();meProf=null;ls.set('asGuest',false);toast('تم تسجيل الخروج');setMode(null)};
+  if($('stDel'))$('stDel').onclick=deleteAccount;
   if($('stSign'))$('stSign').onclick=()=>{setMode(null);openAuth('customer')}}
 function openSettings(){drawAcct();if(openId)closeDetail();$('guest').hidden=true;$('settings').hidden=false;$('settings').scrollTop=0;
   $('stCity').innerHTML=CITIES.map(c=>`<option ${c[0]===ls.get('city','بغداد')?'selected':''}>${c[0]}</option>`).join('');drawSettings()}
@@ -768,6 +769,8 @@ const ICONS={
   shield:'<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v5M12 15.8v.2"/>',
   barrier:'<rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M7 8l-3 5M12 8l-3 5M17 8l-3 5M21 8l-3 5M6 13v7M18 13v7"/>',
   noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>',
+  qr:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 14h2.5v2.5M20.5 14v6.5H14M17 17.5v3"/>',
+  dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
@@ -1018,12 +1021,46 @@ $('stFb').onclick=()=>{modal(`<h3>اقتراحك يهمنا</h3><p class="hint">
 // ===================== اللغة =====================
 document.querySelectorAll('.langs button,.langs2 button').forEach(b=>{b.classList.toggle('on',b.dataset.l===(window.LANG||'ar'));
   b.onclick=()=>{if(b.dataset.l===(window.LANG||'ar'))return;ls.set('lang',b.dataset.l);location.reload()}});
+// ===================== ملصق QR، دعوة صرافة، حذف الحساب، الروابط =====================
+const SITE=()=>APP.APP_URL||location.origin+location.pathname;
+function qrSvg(text,px=8){if(!window.qrcode)return'';const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:px,margin:2,scalable:true})}
+async function stickerPNG(s){const url=SITE()+'?shop='+encodeURIComponent(s._id);const W=1080,H=1500,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#1d8366');gr.addColorStop(.55,'#0f5c4a');gr.addColorStop(1,'#072f26');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.fillStyle='#fff';g.textAlign='center';g.direction='rtl';g.font='900 92px Cairo, Tahoma, sans-serif';g.fillText('لكيتنا على',W/2,170);g.font='900 120px Cairo, Tahoma, sans-serif';g.fillText('«وين الصرافة»',W/2,310);
+  g.fillStyle='#fff';const qx=190,qy=380,qs=700;g.beginPath();g.roundRect?g.roundRect(qx-40,qy-40,qs+80,qs+80,60):g.rect(qx-40,qy-40,qs+80,qs+80);g.fill();
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qrSvg(url,10));await new Promise(r=>{img.onload=r;img.onerror=r});g.drawImage(img,qx,qy,qs,qs);
+  g.fillStyle='#fff';g.font='800 64px Cairo, Tahoma, sans-serif';g.fillText(String(s.name||'').slice(0,26),W/2,1250);g.font='600 46px Cairo, Tahoma, sans-serif';g.fillStyle='#bff3dc';
+  g.fillText('امسح الكود: الدوام، الخدمات، ووديني',W/2,1340);g.font='700 36px Cairo, Tahoma, sans-serif';g.fillStyle='#fff';g.direction='ltr';g.fillText(SITE().replace(/^https?:\/\//,'').replace(/\/$/,''),W/2,1430);
+  return c.toDataURL('image/png')}
+$('hQr').onclick=async()=>{const s=myShop;if(!s)return;modal(`<h3>ملصق QR لمحلك</h3><p class="hint">اطبعه وعلّقه على الباب أو الكاونتر. الزبون يمسحه بكاميرا الجوال فتنفتح صفحة صرافتك.</p><div class="qrimg" id="qrImg"><div class="rload"><i></i><i></i><i></i></div></div>
+  <a class="btn" id="qrSave" download="wain-sarafa-qr.png">${ic('dl',18)} حفظ الصورة</a><button class="btn ghost" id="qrShare">${ic('share',18)} مشاركة</button><p class="hint" style="text-align:center">إذا الحفظ ما اشتغل، خذ لقطة شاشة واطبعها.</p>`);
+  const png=await stickerPNG(s);$('qrImg').innerHTML=`<img src="${png}" alt="QR">`;$('qrSave').href=png;
+  $('qrShare').onclick=async()=>{try{const b=await (await fetch(png)).blob();const f=new File([b],'wain-sarafa-qr.png',{type:'image/png'});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],text:s.name});else toast('خذ لقطة شاشة للملصق')}catch(e){}}};
+$('stInvite').onclick=()=>{const t=`عندك صرافة؟ سجّلها مجانًا بتطبيق «وين الصرافة» حتى يلكاك سواق الدليفري والزبائن القريبين 👇\n${SITE()}?join=1`;
+  if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
+// حذف الحساب (مطلوب بـ Google Play)
+async function deleteAccount(){const u=Auth.uid();if(!u)return;
+  modal(`<h3>احذف حسابي</h3><p class="hint">ينحذف حسابك واسمك ورقمك، وصرافتك إذا عندك وحدة، وتقييماتك. ما يرجع بعدها.</p>${DEMO?'':'<input class="f" id="delPass" type="password" placeholder="اكتب كلمة السر للتأكيد">'}<button class="btn danger" id="delGo">نعم، احذف حسابي</button>`);
+  $('delGo').onclick=async()=>{$('delGo').disabled=true;try{
+    if(!DEMO){const ph=meProf?.phone||'';const em=Auth.a.currentUser.email;await Auth.a.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(em,$('delPass').value))}
+    const mine=await DB.query('shops',{where:[['ownerId','==',u]]}).catch(()=>[]);for(const sh of mine)await DB.del('shops',sh._id).catch(()=>{});
+    for(const r of reviews.filter(r=>r.uid===u))await DB.del('reviews',r._id).catch(()=>{});
+    await DB.del('users',u).catch(()=>{});
+    if(DEMO){const us=ls.get('demoUsers',{});delete us[u];ls.set('demoUsers',us);ls.set('demoUser',null)}else await Auth.a.currentUser.delete();
+    ls.set('favs',[]);meProf=null;$('modal').hidden=true;toast('انحذف حسابك');setMode(null)}
+  catch(e){$('delGo').disabled=false;toast(/wrong-password|invalid-credential/.test(e?.code||'')?'كلمة السر غلط':errMsg(e))}}}
+$('hDel').onclick=deleteAccount;
+// روابط: ?shop=ID يفتح صفحة الصرافة، ?join=1 يفتح تسجيل صاحب محل
+function deepLink(){const q=new URLSearchParams(location.search);const sid=q.get('shop'),join=q.get('join');if(!sid&&!join)return;history.replaceState(null,'',location.pathname);
+  if(join){if(!Auth.uid())openAuth('owner');else setMode('owner');return}
+  ls.set('asGuest',ls.get('asGuest',false)||!Auth.uid());setMode('guest');let n=0;const t=setInterval(()=>{if(shops.some(s=>s._id===sid)){clearInterval(t);openDetail(sid)}else if(++n>40){clearInterval(t);toast('هذي الصرافة مو موجودة')}},250)}
+
 // ===================== بدون إنترنت =====================
 const netUp=()=>{$('offline').hidden=navigator.onLine!==false};addEventListener('online',()=>{netUp();toast('رجع الإنترنت ✓')});addEventListener('offline',netUp);netUp();
 // ===================== أول مرة يفتح التطبيق =====================
 (function onb(){if(ls.get('onbDone',false))return;const O=$('onb'),S=$('onbS'),D=[...$('onbD').children];O.hidden=false;let i=0;
   const go=n=>{i=n;S.children[i].scrollIntoView({behavior:'smooth',inline:'center'});};
-  const done=()=>{ls.set('onbDone',true);O.classList.add('out');setTimeout(()=>O.hidden=true,500)};
+  const done=()=>{setTimeout(()=>typeof deepLink==='function'&&deepLink(),600);ls.set('onbDone',true);O.classList.add('out');setTimeout(()=>O.hidden=true,500)};
   S.addEventListener('scroll',()=>{const n=Math.round(Math.abs(S.scrollLeft)/S.clientWidth);if(n!==i){i=n}D.forEach((d,k)=>d.classList.toggle('on',k===i));[...S.children].forEach((c,k)=>c.classList.toggle('in',k===i));$('onbNext').textContent=i===2?'يلا نبدي':'التالي'},{passive:true});
   S.children[0].classList.add('in');$('onbNext').onclick=()=>i>=2?done():go(i+1);$('onbSkip').onclick=done})();
 
@@ -1227,7 +1264,7 @@ $('goOwner').disabled=$('goGuest').disabled=true;
     DB.watch('places',{},r=>{allPlaces=r;filterPlaces()});
     DB.watch('alerts',{},r=>{alerts=r;drawAlerts()});
     DB.watch('reviews',{where:[['approved','==',true]]},r=>{reviews=r;if(mode==='guest'){renderGuest();if(openId)drawDetail()}});setInterval(()=>drawAlerts(),60000);
-    $('goOwner').disabled=$('goGuest').disabled=false;loadMe();
+    $('goOwner').disabled=$('goGuest').disabled=false;loadMe();ls.get('onbDone',false)&&deepLink();
     DB.query('shops',{}).then(r=>{const v=r.filter(visible),o=v.filter(s=>status(s).open===true).length;
       const np=Object.keys(PS.items).length;$('miniStats').innerHTML=(v.length?`<div><b>${v.length}</b>صرافة مسجلة</div><div><b>${o}</b>مفتوحة هسه</div>`:'')+(np?`<div><b>${np.toLocaleString('en')}</b>مكان على الخريطة</div>`:'')}).catch(()=>{});
   }catch(e){toast('ما قدرنا نتصل بالسيرفر، تأكد من الإنترنت وافتح التطبيق مرة ثانية')}
