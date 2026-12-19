@@ -233,7 +233,7 @@ const confirmBtn=(el,txt='متأكد؟')=>{if(el.dataset.sure==='1')return true;
 function modal(html){$('mbox').innerHTML=html+'<button class="btn ghost" id="mClose" style="margin-top:10px">سد</button>';$('modal').hidden=false;$('mClose').onclick=()=>$('modal').hidden=true}
 $('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true};
 
-let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[];let userQ='',userF='all';
+let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[],feedback=[];let userQ='',userF='all';
 let tab='home',sel=null,lay={sarafa:true,bank:true,atm:true,fuel:true,base:true};
 let night=ls.get('adNight',false),is3d=ls.get('ad3d',true);
 document.body.classList.toggle('night',night);
@@ -281,11 +281,11 @@ map.on('style.load',()=>{
     if(map.getLayer('building-3d')){map.setPaintProperty('building-3d','fill-extrusion-color',bcol);map.setPaintProperty('building-3d','fill-extrusion-opacity',0.92)}
     else map.addLayer({id:'x-bld',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':bcol,'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15,bh],'fill-extrusion-base':bb,'fill-extrusion-opacity':0.9}})}
   // الخريطة الجاهزة (من OpenStreetMap): نقاط صغيرة، مجمّعة لما تبعّد
-  map.addSource('base',{type:'geojson',data:baseGeo(),cluster:true,clusterRadius:60,clusterMaxZoom:12});
+  map.addSource('base',{type:'geojson',data:baseGeo()});   // بدون تجميع
   map.addLayer({id:'b-c',type:'symbol',source:'base',filter:['has','point_count'],layout:{'icon-image':'st-base','icon-allow-overlap':true,'icon-size':['step',['get','point_count'],0.75,20,0.9,100,1.05],
     'text-field':['get','point_count_abbreviated'],'text-font':font,'text-size':13,'text-allow-overlap':true},paint:{'text-color':'#fff'}});
   map.addLayer({id:'b-p',type:'symbol',source:'base',filter:['!',['has','point_count']],layout:{'icon-image':['case',['==',['get','h'],1],['concat','mini-',['get','k'],'-h'],['concat','pin-',['get','k']]],
-    'icon-anchor':'bottom','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],10,0.42,14,0.6,17,0.78]},paint:{'icon-opacity':['case',['==',['get','h'],1],0.55,0.92]}});
+    'icon-anchor':'bottom','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],6,0.26,10,0.38,14,0.6,17,0.78]},paint:{'icon-opacity':['case',['==',['get','h'],1],0.55,0.92]}});
   map.addLayer({id:'b-t',type:'symbol',source:'base',minzoom:15,filter:['!',['has','point_count']],layout:{'text-field':['get','name'],'text-font':font,'text-size':11,'text-offset':[0,0.3],'text-anchor':'top','text-optional':true},paint:{'text-color':col,'text-halo-color':halo,'text-halo-width':1.4}});
   // اللي أضافوه الناس: دبابيس، والمعلّق عليه حلقة برتقالية تنبض
   map.addSource('items',{type:'geojson',data:itemGeo()});
@@ -333,6 +333,7 @@ function draw(anim){
     ${pend.length?`<button class="cta" data-go="queue"><span class="i">${ic('check',20)}</span><div><b>عندك ${pend.length} ${pend.length===1?'شي':'أشياء'} تنتظر موافقتك</b><small>ما تطلع للناس إلا توافق عليها</small></div><span class="i">${ic('chev',18)}</span></button>`:''}
     <h3>كل الأماكن بالتطبيق</h3><div class="bars">${Object.keys(KC).map(k=>`<div class="bar"><span>${kico(k,15)}${KNP[k]}</span><i><em style="width:${byK(k)/maxK*100}%;--c:${KC[k]}"></em></i><b>${byK(k).toLocaleString('en')}</b></div>`).join('')}</div>
     ${cl.length?`<h3>حسب المدينة (اللي أضافوه الناس)</h3><div class="bars">${cl.map(([c,n])=>`<div class="bar"><span>${esc(c)}</span><i><em style="width:${n/maxC*100}%;--c:var(--g)"></em></i><b>${n}</b></div>`).join('')}</div>`:''}
+    ${feedback.length?`<h3>اقتراحات الزبائن (${feedback.length})</h3><div class="list">${[...feedback].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,20).map(f=>`<div class="fb"><p>${esc(f.text)}</p><small>${esc(f.name||'زائر')} · ${f.at?relT(f.at):''}</small><button class="ib sm" data-fbdel="${esc(f._id)}" title="مسح">${ic('close',14)}</button></div>`).join('')}</div>`:''}
     <h3>آخر الإضافات</h3><div class="list">${all.sort((a,b)=>b.t-a.t).slice(0,6).map(rowHTML).join('')||'<p class="empty">ماكو شي بعد</p>'}</div>`;
   }
   if(tab==='queue'){
@@ -394,6 +395,7 @@ function draw(anim){
 function rowHTML(x){return `<div class="row ${sel&&sel.col===x.col&&sel.id===x._id?'on':''}" data-col="${x.col}" data-id="${esc(x._id)}">${kico(x.k)}<div class="rn"><b>${esc(x.name||'بدون اسم')}</b><small>${KN[x.k]} · ${esc(near(x))}${x.t?' · '+relT(x.t):''}</small></div>${badge(x)}</div>`}
 function bindPanel(){
   const P=$('pbody');
+  P.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick=()=>act(()=>DB.del('feedback',b.dataset.fbdel),'انمسح'));
   P.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>$('tabs').querySelector(`[data-t=${b.dataset.go}]`).click());
   P.querySelectorAll('.row[data-col]').forEach(r=>r.onclick=()=>openItem(r.dataset.col,r.dataset.id,true));
   P.querySelectorAll('.row[data-base]').forEach(r=>r.onclick=e=>{if(e.target.dataset.unhide)return;openBase(r.dataset.base,true)});
@@ -545,6 +547,7 @@ function start(){if(started)return;started=true;me=Auth.uid();
   DB.watch('places',{},r=>{places=r;refresh()});
   DB.watch('users',{},r=>{users=r;refresh()});
   DB.watch('reports',{},r=>{reports=r;refresh()});
+  DB.watch('feedback',{},r=>{feedback=r;refresh()});
   DB.watch('hidePoi',{},r=>{hides=new Map(r.map(x=>[x.key||x._id,{...x,key:x.key||x._id}]));refresh()});
   DB.watch('config',{},r=>{const c=r.find(x=>x._id==='app');cfg={requireApproval:true,tabs:{},...(c||{})};delete cfg._id;if(tab!=='cfg')draw()});
   fetch('data/places-iraq.json').then(r=>r.json()).then(a=>{base=a.map(x=>({...x,key:placeKey(x)}));refresh()}).catch(()=>{});

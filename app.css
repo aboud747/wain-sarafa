@@ -440,3 +440,9 @@ body:has(.offline:not([hidden])) .demo,body:has(.offline:not([hidden])) .notice{
 .onbf .dots i.on{width:26px;background:#fff}
 .onbf .btn{width:auto;min-width:150px;background:#fff;color:var(--g)}
 @media (prefers-reduced-motion:reduce){.onb *{animation:none!important;transition:none!important}}
+/* شفتها مؤخرًا */
+.recent{margin:0 0 var(--s3)}
+.recent>span{display:block;font-size:var(--t-xs);font-weight:800;color:var(--mut);margin-bottom:6px}
+.recent .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.recent .chip{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex:none}
+.recent .chip svg{color:var(--kc)}

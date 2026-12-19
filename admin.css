@@ -218,3 +218,5 @@ body.moving .drawer,body.moving .panel{opacity:.35;pointer-events:none;transitio
 .uav.o{background:var(--g2);color:var(--g)}
 .tabs button{font-size:11.5px}
 .qcard.rep{border-inline-start-color:var(--bad)}
+.fb{position:relative;padding:12px 14px 10px;padding-inline-end:46px;border-radius:16px;background:var(--card);box-shadow:var(--sh1)}
+.fb p{margin:0 0 4px;line-height:1.6}.fb .ib{position:absolute;top:10px;left:10px}
