@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>وين الصرافة</title>
+<meta name="theme-color" content="#0f5c4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="وين الصرافة">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map"></div>
+
+<!-- ===== البداية ===== -->
+<div class="screen" id="start">
+  <svg class="city" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path class="rv" d="M-20 260 C 80 230, 120 330, 210 300 S 330 200, 420 250"/>
+    <path class="rd b" d="M-10 420 L 410 360"/><path class="rd b" style="animation-delay:.3s" d="M140 -10 L 190 810"/>
+    <path class="rd" style="animation-delay:.5s" d="M-10 120 L 410 170"/><path class="rd" style="animation-delay:.6s" d="M300 -10 L 260 810"/>
+    <path class="rd" style="animation-delay:.7s" d="M-10 560 L 410 520"/><path class="rd" style="animation-delay:.8s" d="M60 -10 L 40 810"/>
+    <path class="rd" style="animation-delay:.9s" d="M-10 690 L 410 650"/><path class="rd" style="animation-delay:1s" d="M360 -10 L 380 810"/>
+    <g class="cp" style="animation-delay:1.3s"><path d="M190 410 c-9 0-16 7-16 16 0 12 16 26 16 26s16-14 16-26c0-9-7-16-16-16z" fill="#fff" opacity=".9"/><circle cx="190" cy="426" r="6" fill="#0f5c4a"/></g>
+    <g class="cp" style="animation-delay:1.5s"><path d="M282 345 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#93b4ff" opacity=".85"/></g>
+    <g class="cp" style="animation-delay:1.65s"><path d="M70 540 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#ff9b9b" opacity=".85"/></g>
+    <g class="cp" style="animation-delay:1.8s"><path d="M330 620 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#c4a6ff" opacity=".85"/></g>
+    <g class="cp" style="animation-delay:1.95s"><path d="M110 150 c-7 0-12 5-12 12 0 9 12 20 12 20s12-11 12-20c0-7-5-12-12-12z" fill="#a8ecd0" opacity=".85"/></g>
+  </svg>
+  <div class="hero">
+    <div class="logo"><svg width="68" height="68" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dff3ea"/></linearGradient></defs>
+      <path d="M32 60S11 37 11 25a21 21 0 0 1 42 0c0 12-21 35-21 35z" fill="url(#lg)"/><circle cx="32" cy="25" r="12.5" fill="#0f5c4a"/>
+      <path d="M32 17.5v15M35.6 20.2c-.8-1-2.1-1.6-3.6-1.6-2.2 0-3.8 1.2-3.8 2.9 0 4 7.6 2.2 7.6 6.3 0 1.8-1.7 3-3.9 3-1.7 0-3.1-.7-3.9-1.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>
+    <h1>وين الصرافة</h1>
+    <p>أقرب صرافة إلك على الخريطة</p>
+    <div class="ministats" id="miniStats"></div>
+  </div>
+  <div class="choices">
+    <button class="choice" id="goGuest">
+      <span class="ico"><span class="i" data-ic="nav" data-sz="26"></span></span>
+      <span><b>أنا سائق</b><span>طلّع لي أقرب صرافة</span></span>
+      <span class="i arr" data-ic="chev"></span>
+    </button>
+    <button class="choice gold" id="goOwner">
+      <span class="ico"><span class="i" data-ic="store" data-sz="26"></span></span>
+      <span><b>عندي صرافة</b><span>حط موقعك وخدماتك</span></span>
+      <span class="i arr" data-ic="chev"></span>
+    </button>
+  </div>
+  <button class="link" id="goAbout">عن التطبيق · الخصوصية</button>
+</div>
+
+<!-- ===== التسجيل ===== -->
+<div class="screen" id="auth" hidden>
+  <div class="hero auth-hero"><div class="logo sm"><svg width="68" height="68" viewBox="0 0 64 64"><defs><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dff3ea"/></linearGradient></defs>
+      <path d="M32 60S11 37 11 25a21 21 0 0 1 42 0c0 12-21 35-21 35z" fill="url(#lg2)"/><circle cx="32" cy="25" r="12.5" fill="#0f5c4a"/>
+      <path d="M32 17.5v15M35.6 20.2c-.8-1-2.1-1.6-3.6-1.6-2.2 0-3.8 1.2-3.8 2.9 0 4 7.6 2.2 7.6 6.3 0 1.8-1.7 3-3.9 3-1.7 0-3.1-.7-3.9-1.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div><h1 style="font-size:26px;margin:12px 0 4px">أصحاب الصرافات</h1><p class="sub">حط صرافتك على الخريطة حتى يلكاها السواق</p></div>
+  <div class="card">
+    <div class="tabs" id="authTabs"><button data-t="up" class="on">حساب جديد</button><button data-t="in">تسجيل دخول</button></div>
+    <form id="authForm">
+      <input class="f" id="aName" placeholder="اسم الصرافة" autocomplete="organization">
+      <input class="f" id="aPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" placeholder="رقم الهاتف 07xxxxxxxxx" autocomplete="tel" required>
+      <input class="f" id="aPass" type="password" placeholder="كلمة السر (6 أحرف أو أكثر)" autocomplete="new-password" required minlength="6">
+      <div class="err" id="aErr"></div>
+      <button class="btn" type="submit" id="aSubmit">إنشاء الحساب</button>
+    </form>
+    <form id="codeForm" hidden>
+      <p class="hint">إذا نسيت كلمة السر، أو الإدارة سجلت صرافتك، اطلب كود من إدارة التطبيق واكتبه هنا ويا كلمة سر جديدة.</p>
+      <input class="f" id="cPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" placeholder="رقم هاتفك 07xxxxxxxxx" required>
+      <input class="f" id="cCode" maxlength="10" dir="ltr" style="text-align:center;letter-spacing:4px;font-weight:800;text-transform:uppercase" placeholder="الكود" required>
+      <input class="f" id="cPass" type="password" placeholder="كلمة سر جديدة (6 أحرف أو أكثر)" autocomplete="new-password" required minlength="6">
+      <div class="err" id="cErr"></div>
+      <button class="btn" type="submit" id="cSubmit">تأكيد</button>
+    </form>
+    <button class="link dark" id="aCodeBtn" type="button">نسيت كلمة السر؟ عندي كود من الإدارة</button>
+  </div>
+  <button class="link" id="aBack">رجوع</button>
+</div>
+
+<!-- ===== عن التطبيق ===== -->
+<div class="screen light" id="about" hidden>
+  <div class="card doc">
+    <h2>عن «وين الصرافة»</h2>
+    <p>تطبيق يطلّع لسائق الدليفري أقرب صرافة إله على الخريطة، ويوديه لها. أصحاب الصرافات يسجلون مجانًا ويحطون موقعهم والخدمات اللي يقدمونها.</p>
+    <p>المصارف وأجهزة الصراف الآلي (ATM) ومحطات الوقود مأخوذة من خرائط OpenStreetMap المفتوحة، وممكن تكون بيها معلومات ناقصة أو قديمة. المحطات اللي يضيفها المستخدمين تطلع للكل.</p>
+    <h3>تواصل معنا</h3>
+    <div id="contactBox"></div>
+    <h3>سياسة الخصوصية</h3>
+    <p><b>شنو نجمع:</b> معلومات الصرافة اللي يكتبها صاحبها (الاسم، الرقم، المكان، الخدمات، الدوام)، وهاي تطلع لكل المستخدمين.</p>
+    <p><b>موقعك:</b> التطبيق يستخدم موقعك على جهازك حتى يحسب أقرب صرافة، وما ينحفظ عندنا. لما تفتح «مصارف» أو «ATM»، التطبيق يطلب من خدمة OpenStreetMap المصارف بمنطقة واسعة حولك (تقريبًا 20 كم)، مو موقعك بالضبط.</p>
+    <p><b>الحساب:</b> أصحاب الصرافات يسجلون برقم الهاتف وكلمة سر. السائق ما يحتاج حساب، وإعداداته تنحفظ على جهازه بس.</p>
+    <p><b>الحذف:</b> صاحب الصرافة يكدر يحذف صرافته بأي وقت من التطبيق.</p>
+  </div>
+  <button class="btn" id="aboutBack" style="max-width:440px;margin:14px auto 0">رجوع</button>
+</div>
+
+<!-- ===== الشريط العلوي ===== -->
+<div class="bar" id="bar" hidden>
+  <button class="ib" id="back" aria-label="رجوع"><span class="i" data-ic="back"></span></button>
+  <button class="ttl" id="barTitle"></button>
+  <button class="ib" id="setBtn" aria-label="الإعدادات"><span class="i" data-ic="gear"></span></button>
+  <button class="ib" id="locBtn" aria-label="موقعي"><span class="i" data-ic="loc"></span></button>
+</div>
+<div class="demo" id="demo" hidden>نسخة تجريبية</div>
+<div class="notice g" id="notice" hidden></div>
+<div class="mapctl" id="mapctl" hidden>
+  <button id="btn3d" aria-label="عرض ثلاثي الأبعاد">3D</button>
+  <button id="compass" aria-label="رجّع الشمال فوق"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l4 10h-8z" fill="#d92d2d"/><path d="M12 22l-4-10h8z" fill="currentColor" opacity=".5"/></svg></button>
+</div>
+
+<div class="cross" id="cross" hidden><svg width="48" height="60" viewBox="0 0 48 60"><path d="M24 58S4 35 4 22a20 20 0 0 1 40 0c0 13-20 36-20 36z" fill="#0f5c4a" stroke="#fff" stroke-width="3"/><circle cx="24" cy="22" r="10" fill="#ffffff"/></svg></div>
+
+<!-- ===== صاحب الصرافة: الرئيسية ===== -->
+<div class="sheet" id="oHome" hidden>
+  <h3 id="hName"></h3>
+  <p class="hint">التغييرات تنحفظ وتطلع للسواق فورًا</p>
+  <div class="note warn" id="hPending" hidden>صرافتك بانتظار موافقة إدارة التطبيق، وبعدها تطلع للسواق.</div>
+  <div class="hero2" id="hState"></div>
+  <div class="lbl">حالة الصرافة</div>
+  <div class="seg" id="hMode"><button data-m="auto">حسب الدوام</button><button data-m="open">مفتوح هسه</button><button data-m="closed">مسكّر</button></div>
+  <div class="lbl">خدماتك</div>
+  <div class="deps" id="hSvc"></div>
+  <div class="row2" style="margin-top:12px"><button class="btn ghost" id="hEdit">تعديل البيانات</button><button class="btn ghost" id="hMove">تغيير المكان</button></div>
+  <button class="btn ghost sm" id="hAdmin" hidden style="margin-top:8px">لوحة تحكم الإدارة</button>
+</div>
+
+<!-- ===== صاحب الصرافة: المكان ===== -->
+<div class="sheet" id="oStep1" hidden>
+  <h3>وين صرافتك؟</h3>
+  <p class="hint">حرّك الخريطة لين الدبوس يصير على باب الصرافة بالضبط</p>
+  <button class="btn" id="confirmLoc">تأكيد المكان</button>
+  <button class="btn ghost sm" id="s1Admin" hidden style="margin-top:8px">لوحة تحكم الإدارة</button>
+</div>
+
+<!-- ===== صاحب الصرافة: البيانات ===== -->
+<form class="sheet" id="oStep2" hidden>
+  <h3>بيانات الصرافة</h3>
+  <p class="hint">هذي المعلومات تطلع للسواق</p>
+  <input class="f" id="sName" placeholder="اسم الصرافة" required maxlength="79">
+  <input class="f" id="sPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" placeholder="رقم الهاتف">
+  <div class="lbl">خدماتك</div>
+  <p class="hint" style="margin-top:-4px">ضيف كل خدمة تقدمها، مثل: توديع طلبات، توديع توترز، ماستر كارد. واختار لونها، واكتب العمولة إذا تريد.</p>
+  <div id="sSvcList"></div>
+  <div class="svform" id="svForm" hidden>
+    <b id="svTitle">خدمة جديدة</b>
+    <input class="f" id="svName" maxlength="30" placeholder="اسم الخدمة، مثلاً: توديع طلبات">
+    <div class="pal" id="svColors"></div>
+    <input class="f" id="svFee" type="number" inputmode="numeric" min="0" placeholder="العمولة على كل 100 ألف (0 = بدون، فارغ = ما محددة)">
+    <div class="row2"><button class="btn ghost sm" type="button" id="svCancel">إلغاء</button><button class="btn sm" type="button" id="svOk">إضافة</button></div>
+  </div>
+  <button class="btn ghost sm" type="button" id="sSvcAdd" style="margin-bottom:12px">+ إضافة خدمة</button>
+  <div class="lbl">أوقات الدوام العادي</div>
+  <div class="hours"><input class="f" id="sOpen" type="time" value="09:00" aria-label="يفتح"><span>إلى</span><input class="f" id="sClose" type="time" value="22:00" aria-label="يسكر"></div>
+  <details class="wbox" id="sWeekBox"><summary>أيام دوامها مختلف أو عطلة؟ <small>مثلاً الجمعة نص دوام</small></summary><div id="sWeek"></div></details>
+  <div class="row2"><button class="btn ghost" type="button" id="editLoc">تغيير المكان</button><button class="btn" type="submit" id="sSave">حفظ</button></div>
+  <button class="del" type="button" id="delShop" hidden>حذف الصرافة من الخريطة</button>
+</form>
+
+<!-- ===== السائق: القائمة ===== -->
+<div class="sheet" id="guest" data-s="peek" hidden>
+  <button class="grab" id="grab" aria-label="كبّر أو صغّر القائمة"></button>
+  <div class="kind" id="gKind"><span class="pill" id="gPill"></span>
+    <button data-k="sarafa" class="on"><span class="i" data-ic="sarafa" data-sz="20"></span>صرافات</button>
+    <button data-k="bank"><span class="i" data-ic="bank" data-sz="20"></span>مصارف</button>
+    <button data-k="atm"><span class="i" data-ic="atm" data-sz="20"></span>ATM</button>
+    <button data-k="fuel"><span class="i" data-ic="fuel" data-sz="20"></span>بنزين</button>
+  </div>
+  <button class="best alt" id="gNear" hidden><span class="bi"><span class="i" data-ic="nav" data-sz="26"></span></span><span class="bt"><b id="gNearT">أقرب مصرف إلي</b><small id="gNearS">من بيانات الخريطة</small></span></button>
+  <button class="addpl" id="gAddPl" hidden><span class="i" data-ic="plus" data-sz="18"></span>محطة ما موجودة؟ ضيفها</button>
+  <button class="best" id="gBest"><span class="bi"><span class="i" data-ic="nav" data-sz="26"></span></span><span class="bt"><b>أقرب توديع إلي</b><small id="gBestSub">اختار شنو تشتغل أول</small></span><span class="bchg" id="gBestChg">تغيير</span></button>
+  <div class="scrollarea" id="gScroll">
+    <div class="srch"><span class="i" data-ic="search" data-sz="20"></span><input id="gSearch" type="search" placeholder="ابحث باسم الصرافة أو الخدمة"><button class="ib" id="gMic" hidden aria-label="بحث بالصوت"><span class="i" data-ic="mic" data-sz="20"></span></button></div>
+    <div class="chips scroll" id="gFilter"></div>
+    <h3 id="gHead"></h3>
+    <div id="gList"></div>
+  </div>
+</div>
+<div class="cards off" id="cards"></div>
+</div>
+
+<!-- ===== إضافة محطة ===== -->
+<form class="sheet" id="addPl" hidden>
+  <h3 id="plTitle">ضيف محطة وقود</h3>
+  <p class="hint">حرّك الخريطة لين الدبوس يصير على المحطة بالضبط، واكتب اسمه. يطلع لكل المستخدمين بعد موافقة الإدارة.</p>
+  <input class="f" id="plName" maxlength="60" placeholder="اسم المحطة، مثلاً: محطة وقود الكرادة" required>
+  <div class="row2"><button class="btn ghost" type="button" id="plCancel">إلغاء</button><button class="btn" type="submit" id="plSave">حفظ المحطة</button></div>
+</form>
+
+<!-- ===== السائق: تفاصيل الصرافة ===== -->
+<div class="sheet" id="detail" hidden style="max-height:70vh">
+  <button class="x" id="dClose" aria-label="إغلاق"><span class="i" data-ic="close"></span></button>
+  <div id="dBody"></div>
+</div>
+
+<!-- ===== الإعدادات ===== -->
+<div class="sheet" id="settings" hidden style="max-height:85vh">
+  <button class="x" id="stClose" aria-label="إغلاق"><span class="i" data-ic="close"></span></button>
+  <h3>الإعدادات</h3>
+  <div class="lbl">شنو تشتغل؟ <small>(لزر «أقرب توديع إلي»)</small></div>
+  <div class="chips" id="stComp"></div>
+  <div class="hours"><input class="f" id="stCompIn" maxlength="30" placeholder="أو اكتب اسمها، مثلاً: طلبات"><button class="btn ghost" id="stCompAdd" style="width:auto;padding:0 16px;height:52px">إضافة</button></div>
+  <div class="lbl">المدينة</div>
+  <select class="f sel" id="stCity"></select>
+  <div class="lbl">زر «وديني» يفتح بـ</div>
+  <div class="seg" id="stNav"><button data-v="ask">اسألني كل مرة</button><button data-v="g">قوقل ماب</button><button data-v="w">ويز</button><button data-v="o">غيره</button></div>
+  <div class="lbl">الشكل</div>
+  <label class="chk"><input type="checkbox" id="stNight"> الوضع الليلي</label>
+  <label class="chk"><input type="checkbox" id="stBig"> خط كبير وأزرار أكبر (للسياقة)</label>
+  <button class="btn ghost sm" id="stAbout" style="margin-top:8px">عن التطبيق</button>
+</div>
+
+<!-- ===== لوحة تحكم الإدارة ===== -->
+<div class="screen light" id="admin" hidden>
+  <div class="card doc wide">
+    <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">لوحة التحكم</h2><button class="btn ghost sm" id="adClose" style="width:auto;padding:0 16px">رجوع</button></div>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="cfgAppr"> الصرافات الجديدة ما تطلع للسواق إلا بعد موافقتك</label>
+    <button class="btn sm" id="adAdd" style="margin-bottom:12px">+ إضافة صرافة بنفسي</button>
+    <div class="srch" style="margin-bottom:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="adSearch" type="search" placeholder="ابحث باسم الصرافة أو الرقم"></div>
+    <div id="adBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden><div class="mbox"><div id="mBody"></div><button class="btn ghost" id="mClose" style="margin-top:12px">إغلاق</button></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5c4a">
+<meta name="robots" content="noindex">
+<title>لوحة تحكم وين الصرافة</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div id="map"></div>
+
+<!-- تسجيل دخول المدير -->
+<div class="login" id="login">
+  <div class="lbg"><span></span><span></span><span></span></div>
+  <form class="lcard" id="lForm">
+    <div class="logo"><svg width="56" height="56" viewBox="0 0 64 64"><path d="M32 60S11 37 11 25a21 21 0 0 1 42 0c0 12-21 35-21 35z" fill="#fff"/><circle cx="32" cy="25" r="12.5" fill="#0f5c4a"/><path d="M32 17.5v15M35.6 20.2c-.8-1-2.1-1.6-3.6-1.6-2.2 0-3.8 1.2-3.8 2.9 0 4 7.6 2.2 7.6 6.3 0 1.8-1.7 3-3.9 3-1.7 0-3.1-.7-3.9-1.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>
+    <h1>لوحة التحكم</h1>
+    <p class="mut">وين الصرافة · للإدارة بس</p>
+    <input class="f" id="lPhone" type="tel" dir="ltr" placeholder="رقم الهاتف 07xxxxxxxxx" required autocomplete="username">
+    <input class="f" id="lPass" type="password" placeholder="كلمة السر" required autocomplete="current-password">
+    <div class="err" id="lErr"></div>
+    <button class="btn" id="lGo">دخول</button>
+    <p class="mut sm" id="lDemo" hidden>نسخة تجريبية: ادخل بالرقم 07800000000 وأي كلمة سر.</p>
+  </form>
+</div>
+
+<!-- الشريط العلوي -->
+<header class="top" id="top" hidden>
+  <div class="brand"><span class="blogo"></span><div><b>لوحة التحكم</b><small id="who">وين الصرافة</small></div></div>
+  <div class="gsearch"><span class="i" data-ic="search" data-sz="18"></span><input id="gq" placeholder="ابحث عن أي صرافة أو مكان أو مدينة"><div class="gres" id="gres" hidden></div></div>
+  <div class="legend" id="legend">
+    <button data-l="sarafa" class="on"><i style="--c:#0f5c4a"></i>صرافات</button>
+    <button data-l="bank" class="on"><i style="--c:#1d4ed8"></i>مصارف</button>
+    <button data-l="atm" class="on"><i style="--c:#7c3aed"></i>ATM</button>
+    <button data-l="fuel" class="on"><i style="--c:#dc2626"></i>بنزين</button>
+    <button data-l="base" class="on"><i class="ring"></i>الخريطة الجاهزة</button>
+  </div>
+  <div class="tact">
+    <div class="addm"><button class="btn sm" id="addBtn"><span class="i" data-ic="plus" data-sz="18"></span>إضافة</button>
+      <div class="menu" id="addMenu" hidden><button data-k="sarafa">صرافة</button><button data-k="fuel">محطة وقود</button><button data-k="bank">مصرف</button><button data-k="atm">ATM</button></div></div>
+    <button class="ib" id="b3d" title="3D">3D</button>
+    <button class="ib" id="bNight" title="الوضع الليلي"><span class="i" data-ic="moon" data-sz="18"></span></button>
+    <button class="ib" id="bOut" title="خروج"><span class="i" data-ic="out" data-sz="18"></span></button>
+  </div>
+</header>
+
+<!-- اللوحة الجانبية -->
+<aside class="panel" id="panel" hidden>
+  <nav class="tabs" id="tabs">
+    <button data-t="home" class="on"><span class="i" data-ic="home"></span>الرئيسية</button>
+    <button data-t="queue"><span class="i" data-ic="check"></span>الموافقات<em id="qBadge" hidden>0</em></button>
+    <button data-t="shops"><span class="i" data-ic="sarafa"></span>الصرافات</button>
+    <button data-t="places"><span class="i" data-ic="pin"></span>الأماكن</button>
+    <button data-t="cfg"><span class="i" data-ic="gear"></span>الإعدادات</button>
+  </nav>
+  <div class="pbody" id="pbody"></div>
+</aside>
+
+<!-- تفاصيل وتعديل -->
+<section class="drawer" id="drawer" hidden></section>
+
+<!-- تغيير المكان / إضافة -->
+<div class="placebar" id="placebar" hidden><span id="pbTxt">اسحب الدبوس للمكان الصحيح</span><button class="btn sm ghost" id="pbNo">إلغاء</button><button class="btn sm" id="pbOk">تأكيد المكان</button></div>
+
+<div class="demo" id="demo" hidden>نسخة تجريبية: التغييرات تنحفظ بهذا المتصفح بس</div>
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="lib/maplibre-gl.js"></script>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
