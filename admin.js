@@ -170,7 +170,8 @@ const ICONS={
   crash:'<path d="M4 17v-4l2-4h7l2 4v4M3 17h13"/><path d="M17 4l1.5 3 3-1-1.5 3 2.5 2"/>',
   shield:'<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v5M12 15.8v.2"/>',
   barrier:'<rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M7 8l-3 5M12 8l-3 5M17 8l-3 5M21 8l-3 5M6 13v7M18 13v7"/>',
-  noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>'
+  noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>',
+  star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
@@ -245,7 +246,7 @@ const confirmBtn=(el,txt='متأكد؟')=>{if(el.dataset.sure==='1')return true;
 function modal(html){$('mbox').innerHTML=html+'<button class="btn ghost" id="mClose" style="margin-top:10px">سد</button>';$('modal').hidden=false;$('mClose').onclick=()=>$('modal').hidden=true}
 $('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true};
 
-let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[],feedback=[],roadAlerts=[];
+let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[],feedback=[],roadAlerts=[],revs=[];
 const ALN={jam:'زحمة',accident:'حادث',police:'شرطة',checkpoint:'سيطرة',closed:'طريق مسدود',hazard:'خطر بالطريق'};
 const liveRoad=()=>roadAlerts.filter(a=>Date.now()-(a.at||0)<3600000);let userQ='',userF='all';
 let tab='home',sel=null,lay={sarafa:true,bank:true,atm:true,fuel:true,mech:true,base:true};
@@ -325,10 +326,11 @@ $('legend').onclick=e=>{const b=e.target.closest('button');if(!b)return;lay[b.da
 
 // ===================== اللوحة الجانبية =====================
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;$('tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw(true)};
-let shopQ='',shopF='all',plK='all',plF='all';
+let shopQ='',shopF='all',plK='all',plF='all',allQ='',allK='all';
+const allMatches=()=>{const q=nrm(allQ);return base.filter(b=>(allK==='all'||b.k===allK||(allK==='bankatm'&&(b.k==='bank'||b.k==='atm')))&&(!q||nrm(b.name||'').includes(q)))};
 function draw(anim){
   const all=items(),pend=all.filter(x=>stOf(x)==='pend');
-  const qn=pend.length+reports.length;$('qBadge').hidden=!qn;$('qBadge').textContent=qn;
+  const prv=revs.filter(r=>r.approved!==true);const qn=pend.length+reports.length+prv.length;$('qBadge').hidden=!qn;$('qBadge').textContent=qn;
   const P=$('pbody'),keepScroll=P.scrollTop;let h='';
   if(tab==='home'){
     const ok=all.filter(x=>stOf(x)==='ok'),hid=all.filter(x=>stOf(x)==='hid');
@@ -356,7 +358,11 @@ function draw(anim){
       <div class="qtop">${kico(x.k,20)}<div class="qn"><b>${esc(x.name||'بدون اسم')}</b><small>${KN[x.k]} · ${esc(near(x))}${x.t?' · '+relT(x.t):''}</small></div></div>
       ${x.col==='shops'?`<div class="qinfo">${x.phone?`<span dir="ltr">${esc(x.phone)}</span>`:''}${svcNames(x).length?' · '+svcNames(x).map(esc).join('، '):''}${hoursTxt(x)?' · '+hoursTxt(x):''}</div>`:''}
       <div class="qbtn"><button class="btn sm" data-q="ok">${ic('check',16)} موافقة</button><button class="btn sm ghost" data-q="see">${ic('eye',16)} شوف</button><button class="btn sm ghost r" data-q="no">${ic('close',16)} رفض</button></div></div>`).join('')}</div>`
-      :(reports.length?'':`<div class="empty big"><span>${ic('check',40,1.8)}</span><b>ماكو شي ينتظر</b><p class="mut">كل شي موافق عليه. أي إضافة جديدة تطلع هنا.</p></div>`);
+      :(reports.length||prv.length||liveRoad().length?'':`<div class="empty big"><span>${ic('check',40,1.8)}</span><b>ماكو شي ينتظر</b><p class="mut">كل شي موافق عليه. أي إضافة جديدة تطلع هنا.</p></div>`);
+    if(prv.length)h+=`<h3>تقييمات جديدة (${prv.length})</h3><div class="list">${prv.sort((a,b)=>(b.at||0)-(a.at||0)).map(r=>{const sh=shops.find(x=>x._id===r.shopId);return `<div class="qcard rvq" data-rv="${esc(r._id)}">
+      <div class="qtop">${kico('sarafa',20)}<div class="qn"><b>${esc(sh?.name||'صرافة محذوفة')}</b><small>${esc(r.name||'زبون')} · ${r.at?relT(r.at):''}</small></div><span class="stars2">${'★'.repeat(+r.stars||0)}<i>${'★'.repeat(5-(+r.stars||0))}</i></span></div>
+      ${r.text?`<div class="qinfo">«${esc(r.text)}»</div>`:''}
+      <div class="qbtn"><button class="btn sm" data-v="ok">${ic('check',16)} نشر</button><button class="btn sm ghost r" data-v="del">${ic('trash',16)} حذف</button></div></div>`}).join('')}</div>`;
     if(liveRoad().length)h+=`<h3>بلاغات الطريق آخر ساعة (${liveRoad().length})</h3><p class="mut sm">تطلع للكل على الخريطة وتختفي وحدها بعد ساعة. امسح أي بلاغ كاذب.</p><div class="list">${liveRoad().sort((a,b)=>(b.at||0)-(a.at||0)).map(a=>`<div class="row" data-road="${esc(a._id)}"><span class="kico" style="--c:#ea580c">${ic('pin',18)}</span><div class="rn"><b>${ALN[a.type]||a.type}${a.n>1?' ×'+a.n:''}</b><small>${esc(near(a))} · ${relT(a.at)}</small></div><button class="btn sm ghost r" data-roaddel="${esc(a._id)}">مسح</button></div>`).join('')}</div>`;
     if(reports.length)h+=`<h3>بلاغات الزبائن (${reports.length})</h3><div class="list">${[...reports].sort((a,b)=>(b.at||0)-(a.at||0)).map(r=>`<div class="qcard rep" data-rid="${esc(r._id)}">
       <div class="qtop">${kico(KC[r.k]?r.k:'fuel',20)}<div class="qn"><b>${esc(r.name||'بدون اسم')}</b><small>${KN[r.k]||''} · ${r.at?relT(r.at):''}</small></div><span class="st c">${esc(r.reason||'')}</span></div>
@@ -376,6 +382,12 @@ function draw(anim){
     <div class="chips" id="plK">${[['all','الكل'],['fuel','بنزين'],['bank','مصارف'],['atm','ATM'],['mech','مصلّحين']].map(([v,t])=>`<button data-v="${v}" class="${plK===v?'on':''}" ${v!=='all'?`style="--c:${KC[v]}"`:''}>${t}</button>`).join('')}</div>
     <div class="seg" id="plF">${[['all','الكل'],['ok','موافق عليها'],['pend','بانتظار'],['hid','مخفية']].map(([v,t])=>`<button data-v="${v}" class="${plF===v?'on':''}">${t}</button>`).join('')}</div>
     <div class="list">${L.sort((a,b)=>b.t-a.t).map(rowHTML).join('')||'<p class="empty">ماكو</p>'}</div>
+    <h3>كل الأماكن بالخريطة الجاهزة</h3><p class="mut sm">${base.length.toLocaleString('en')} مكان (بنزين، مصارف، ATM). ابحث بالاسم وطفّي أي مكان، أو طفّي كل فروع مصرف ويا الـATM مالته مرة وحدة.</p>
+    <input class="f" id="allQ" placeholder="ابحث، مثلاً: الرشيد أو بنزينخانة المنصور" value="${esc(allQ)}">
+    <div class="chips" id="allK">${[['all','الكل'],['bankatm','مصرف + ATM'],['fuel','بنزين'],['bank','مصارف'],['atm','ATM']].map(([v,t])=>`<button data-v="${v}" class="${allK===v?'on':''}" ${KC[v]?`style="--c:${KC[v]}"`:''}>${t}</button>`).join('')}</div>
+    ${(()=>{const M=allMatches();if(!allQ.trim()&&allK==='all')return '<p class="mut sm" style="margin-top:8px">اكتب اسم حتى تطلع النتائج.</p>';const off=M.filter(b=>hides.has(b.key)).length;
+      return `<div class="bulk"><span>${M.length} نتيجة · ${off} مطفية</span><button class="btn sm ghost r" id="allOff">إطفاء الكل</button><button class="btn sm ghost" id="allOn">تشغيل الكل</button></div>
+      <div class="list">${M.slice(0,60).map(b=>`<div class="row" data-base="${esc(b.key)}">${kico(b.k)}<div class="rn"><b>${esc(b.name||KN[b.k])}</b><small>${KN[b.k]} · ${esc(near(b))}</small></div><label class="sw"><input type="checkbox" data-bsw="${esc(b.key)}" ${hides.has(b.key)?'':'checked'}><span></span></label></div>`).join('')}${M.length>60?`<p class="mut sm">وأكثر من ${M.length-60}… دقق البحث.</p>`:''}</div>`})()}
     <h3>خفيتها من الخريطة الجاهزة (${hides.size})</h3><p class="mut sm">اضغط على أي نقطة صغيرة بالخريطة (من OpenStreetMap) حتى تخفيها من التطبيق، مثلاً محطة مسكّرة أو مكررة.</p>
     <div class="list">${[...hides.values()].map(hd=>`<div class="row" data-base="${esc(hd.key)}">${kico(hd.k||'fuel')}<div class="rn"><b>${esc(hd.name||'بدون اسم')}</b><small>${KN[hd.k]||''} · مخفية</small></div><button class="btn sm ghost" data-unhide="${esc(hd.key)}">إظهار</button></div>`).join('')||'<p class="empty">ماكو</p>'}</div>`;
   }
@@ -395,6 +407,9 @@ function draw(anim){
     <div class="card"><label class="tg"><input type="checkbox" id="cAppr" ${c.requireApproval!==false?'checked':''}><span></span><div><b>الموافقة قبل النشر</b><small>الصرافات والأماكن الجديدة ما تطلع للناس إلا توافق عليها</small></div></label></div>
     <div class="card"><b>التبويبات بالتطبيق</b><small class="mut">طفّي أي قسم ما تريده يطلع</small>
       ${Object.keys(KC).map(k=>`<label class="tg"><input type="checkbox" data-tab="${k}" ${(k==='mech'?c.tabs?.[k]===true:c.tabs?.[k]!==false)?'checked':''}><span></span><div>${kico(k,15)} ${KNP[k]}</div></label>`).join('')}</div>
+    <div class="card"><label class="tg"><input type="checkbox" id="cDol" ${c.dollar===true?'checked':''}><span></span><div><b>سعر الدولار</b><small>أصحاب الصرافات يكتبون سعرهم، والزبون يرتب من «أرخص دولار». مطفي من البداية.</small></div></label></div>
+    <div class="card"><b>السعر الرسمي للدولار</b><small class="mut">لكل 100$ بالدينار. يطلع للزبون جنب سعر كل صرافة حتى يشوف الفرق بين الرسمي والسوق. خليه فارغ حتى ما يطلع.</small>
+      <input class="f" id="cOff" type="number" inputmode="numeric" placeholder="مثلاً 131000" value="${c.officialRate?.v||''}">${c.officialRate?.at?`<small class="mut">آخر تحديث ${relT(c.officialRate.at)}</small>`:''}</div>
     <div class="card"><b>إعلان بالتطبيق</b><small class="mut">رسالة تطلع للزبائن فوق الخريطة. خليها فارغة حتى تختفي.</small>
       <textarea class="f" id="cNotice" maxlength="160" placeholder="مثلاً: صرافات جديدة بالمنصور 🎉">${esc(c.notice||'')}</textarea>
       <div class="colors" id="cNC">${[['g','#0f5c4a'],['b','#1d4ed8'],['o','#ea580c'],['r','#dc2626']].map(([v,col])=>`<button data-v="${v}" class="${(c.noticeColor||'g')===v?'on':''}" style="--c:${col}"></button>`).join('')}</div>
@@ -407,18 +422,28 @@ function draw(anim){
   P.innerHTML=h;if(!anim)P.scrollTop=keepScroll;else{P.scrollTop=0;P.classList.remove('anim');void P.offsetWidth;P.classList.add('anim')}
   bindPanel();
 }
-function rowHTML(x){return `<div class="row ${sel&&sel.col===x.col&&sel.id===x._id?'on':''}" data-col="${x.col}" data-id="${esc(x._id)}">${kico(x.k)}<div class="rn"><b>${esc(x.name||'بدون اسم')}</b><small>${KN[x.k]} · ${esc(near(x))}${x.t?' · '+relT(x.t):''}</small></div>${badge(x)}</div>`}
+const LOCKS=[['name','قفل الاسم'],['phone','قفل رقم الهاتف'],['location','قفل المكان على الخريطة'],['services','قفل الخدمات والعمولات'],['hours','قفل الدوام والحالة'],['rate','منع سعر الدولار'],['live','منع «وضعك هسه»']];
+const isNewItem=x=>x.t&&Date.now()-x.t<3*86400000;
+function rowHTML(x){const on=stOf(x)==='ok';return `<div class="row ${sel&&sel.col===x.col&&sel.id===x._id?'on':''}" data-col="${x.col}" data-id="${esc(x._id)}">${kico(x.k)}<div class="rn"><b>${esc(x.name||'بدون اسم')}${isNewItem(x)?' <span class="st w">جديدة</span>':''}</b><small>${KN[x.k]} · ${esc(near(x))}${x.t?' · '+relT(x.t):''}${x.locks&&Object.values(x.locks).some(Boolean)?' · 🔒':''}</small></div>${stOf(x)==='pend'?badge(x):''}<label class="sw" title="${on?'شغالة: تطلع للزبائن':'مطفية'}"><input type="checkbox" data-sw="${x.col}|${esc(x._id)}" ${on?'checked':''}><span></span></label></div>`}
 function bindPanel(){
   const P=$('pbody');
+  P.querySelectorAll('.rvq').forEach(c=>c.onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;c.classList.add('gone');
+    if(b.dataset.v==='ok')await act(()=>DB.update('reviews',c.dataset.rv,{approved:true}),'انتشر التقييم ✓');else await act(()=>DB.del('reviews',c.dataset.rv),'انحذف التقييم')});
   P.querySelectorAll('[data-roaddel]').forEach(b=>b.onclick=e=>{e.stopPropagation();act(()=>DB.del('alerts',b.dataset.roaddel),'انمسح البلاغ')});
   P.querySelectorAll('[data-road]').forEach(r=>r.onclick=e=>{if(e.target.dataset.roaddel)return;const a=roadAlerts.find(x=>x._id===r.dataset.road);if(a)fly(a,16)});
   P.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick=()=>act(()=>DB.del('feedback',b.dataset.fbdel),'انمسح'));
   P.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>$('tabs').querySelector(`[data-t=${b.dataset.go}]`).click());
-  P.querySelectorAll('.row[data-col]').forEach(r=>r.onclick=()=>openItem(r.dataset.col,r.dataset.id,true));
-  P.querySelectorAll('.row[data-base]').forEach(r=>r.onclick=e=>{if(e.target.dataset.unhide)return;openBase(r.dataset.base,true)});
+  P.querySelectorAll('.row[data-col]').forEach(r=>r.onclick=e=>{if(e.target.closest('.sw'))return;openItem(r.dataset.col,r.dataset.id,true)});
+  P.querySelectorAll('[data-sw]').forEach(i=>i.onchange=()=>{const [col,id]=i.dataset.sw.split('|');const on=i.checked;act(()=>DB.update(col,id,on?{approved:true,hidden:false}:{hidden:true}),on?'تشغّلت ✓ تطلع للزبائن':'انطفت، ما تطلع للزبائن')});
+  P.querySelectorAll('[data-bsw]').forEach(i=>i.onchange=()=>setHide(i.dataset.bsw,!i.checked));
+  if($('allQ')){$('allQ').oninput=()=>{allQ=$('allQ').value;const s=$('allQ').selectionStart;draw();$('allQ').focus();$('allQ').setSelectionRange(s,s)};
+    $('allK').onclick=e=>{const b=e.target.closest('button');if(b){allK=b.dataset.v;draw()}};
+    if($('allOff'))$('allOff').onclick=async()=>{if(!confirmBtn($('allOff'),'متأكد؟ اضغط مرة ثانية'))return;const L=allMatches();await act(async()=>{for(const b of L)if(!hides.has(b.key))await DB.set('hidePoi',b.key,{key:b.key,k:b.k,name:b.name||'',lat:b.lat,lng:b.lng,at:Date.now()})},'انطفى '+L.length+' مكان')};
+    if($('allOn'))$('allOn').onclick=async()=>{const L=allMatches();await act(async()=>{for(const b of L)if(hides.has(b.key))await DB.del('hidePoi',b.key)},'تشغّلت ✓')}}
+  P.querySelectorAll('.row[data-base]').forEach(r=>r.onclick=e=>{if(e.target.dataset.unhide||e.target.closest('.sw'))return;openBase(r.dataset.base,true)});
   P.querySelectorAll('[data-unhide]').forEach(b=>b.onclick=()=>setHide(b.dataset.unhide,false));
   P.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>startAdd(b.dataset.add));
-  P.querySelectorAll('.qcard').forEach(c=>{c.onclick=async e=>{const b=e.target.closest('[data-q]');const x=find(c.dataset.col,c.dataset.id);if(!x)return;
+  P.querySelectorAll('.qcard[data-col]').forEach(c=>{c.onclick=async e=>{const b=e.target.closest('[data-q]');const x=find(c.dataset.col,c.dataset.id);if(!x)return;
     if(!b)return openItem(x.col,x._id,true);
     if(b.dataset.q==='see')return openItem(x.col,x._id,true);
     if(b.dataset.q==='ok'){c.classList.add('gone');await act(()=>DB.update(x.col,x._id,{approved:true,hidden:false}),'انوافق عليه ✓ هسه يطلع للناس')}
@@ -442,7 +467,7 @@ function bindPanel(){
     $('cNotice').oninput=()=>{$('cPrev').hidden=!$('cNotice').value.trim();$('cPrev').textContent=$('cNotice').value};
     $('cSave').onclick=()=>{const tabs={};$('pbody').querySelectorAll('[data-tab]').forEach(i=>tabs[i.dataset.tab]=i.checked);
       if(!Object.values(tabs).some(Boolean))return toast('لازم قسم واحد على الأقل يبقى شغال');
-      const n={...cfg,requireApproval:$('cAppr').checked,tabs,notice:$('cNotice').value.trim(),noticeColor:nc,contact:{whatsapp:$('cWa').value.trim(),phone:$('cPh').value.trim(),email:$('cEm').value.trim()}};
+      const ov=Math.round(+$('cOff').value)||0,n={...cfg,dollar:$('cDol').checked,officialRate:ov?{v:ov,at:(cfg.officialRate?.v===ov?cfg.officialRate.at:Date.now())}:null,requireApproval:$('cAppr').checked,tabs,notice:$('cNotice').value.trim(),noticeColor:nc,contact:{whatsapp:$('cWa').value.trim(),phone:$('cPh').value.trim(),email:$('cEm').value.trim()}};
       act(()=>DB.set('config','app',n),'انحفظت الإعدادات ✓ وتطبقت على التطبيق')};
     $('cExp').onclick=()=>{const blob=new Blob([JSON.stringify({at:new Date().toISOString(),shops,places,hidePoi:[...hides.values()],config:cfg},null,1)],{type:'application/json'});
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wain-sarafa-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
@@ -471,6 +496,12 @@ function drawDrawer(){
     <button class="btn ghost sm" id="eAddSvc">${ic('plus',15)} خدمة</button>`
     :`<label>رقم الهاتف <small style="display:inline">(اختياري)</small></label><input class="f" id="ePh" dir="ltr" value="${esc(x.phone||'')}">
     <label>النوع</label><div class="seg" id="eKind">${['fuel','bank','atm','mech'].map(k=>`<button data-v="${k}" class="${x.k===k?'on':''}">${KN[k]}</button>`).join('')}</div>`}
+    ${isShop&&!isNew?`<div class="locks"><b>${ic('key',16)} إعدادات وقيود هذي الصرافة</b><small class="mut">اللي تقفله، صاحبها ما يكدر يغيّره من التطبيق.</small>
+      ${LOCKS.map(([k,t])=>`<label class="tg"><input type="checkbox" data-lock="${k}" ${x.locks?.[k]?'checked':''}><span></span><div>${t}</div></label>`).join('')}
+      <label class="tg"><input type="checkbox" id="eHidePh" ${x.hidePhone?'checked':''}><span></span><div>إخفاء الرقم وزر الاتصال عن الزبائن</div></label>
+      <label class="tg"><input type="checkbox" id="eNoRev" ${x.noReviews?'checked':''}><span></span><div>إيقاف التقييمات لهذي الصرافة</div></label>
+      <label>رسالة لصاحب الصرافة <small style="display:inline">(تطلع له بصفحة محله)</small></label><textarea class="f" id="eNote" maxlength="200" placeholder="مثلاً: حدّث سعرك كل يوم">${esc(x.adminNote||'')}</textarea>
+      <button class="btn sm" id="eLockSave">حفظ الإعدادات والقيود</button></div>`:''}
     <label>المكان</label><div class="loc"><span dir="ltr">${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}</span><button class="btn ghost sm" id="eMove">${ic('pin',15)} تغيير المكان</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://maps.google.com/?q=${+x.lat},${+x.lng}">قوقل ماب</a></div>
   </div>
   <div class="dfoot"><button class="btn" id="eSave">${isNew?'إضافة ونشر':'حفظ التعديلات'}</button>
@@ -489,6 +520,8 @@ function drawDrawer(){
     $('eAddSvc').onclick=()=>{pull();if(x.svc.length>=15)return toast('أكثر شي 15 خدمة');x.svc.push({name:'',color:PALETTE[x.svc.length%PALETTE.length],fee:null});drawDrawer();$('eSvc').lastElementChild?.querySelector('input').focus()};
     $('eSvc').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;pull();x.svc.splice(+b.dataset.rm,1);drawDrawer()}}
   else $('eKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;pull();x.k=b.dataset.v;x.cat=x.k;drawDrawer()};
+  if($('eLockSave'))$('eLockSave').onclick=()=>{const locks={};D.querySelectorAll('[data-lock]').forEach(i=>locks[i.dataset.lock]=i.checked);
+    act(()=>DB.update('shops',x._id,{locks,hidePhone:$('eHidePh').checked,noReviews:$('eNoRev').checked,adminNote:$('eNote').value.trim().slice(0,200)}),'انحفظت الإعدادات ✓')};
   $('eMove').onclick=()=>{pull();startMove(x,'اسحب الدبوس للمكان الصحيح، وبعدين اضغط «تأكيد المكان»',ll=>{x.lat=+ll.lat.toFixed(6);x.lng=+ll.lng.toFixed(6);drawDrawer();toast('اضغط «حفظ» حتى ينحفظ المكان الجديد')})};
   $('eSave').onclick=async()=>{pull();const name=x.name.trim();if(!name)return toast('اكتب الاسم');
     let data;if(isShop){const svcClean=x.svc.filter(s=>s.name.trim()).map(s=>({name:s.name.trim().slice(0,30),color:okColor(s.color),fee:s.fee}));
@@ -515,11 +548,13 @@ function openBase(key,doFly){const b=base.find(x=>x.key===key)||hides.get(key);i
   <div class="dst">${h?'<span class="st c">مخفية من التطبيق</span>':'<span class="st o">تطلع بالتطبيق</span>'}</div>
   <div class="dbody"><p class="mut">هذا المكان من خرائط OpenStreetMap، موجود داخل التطبيق من أول. إذا مسكّر أو مكرر أو بمكان غلط، خفّيه. وإذا تريد تعدل اسمه أو مكانه، اضغط «تعديل» فينحفظ كمكان جديد منك والقديم يختفي.</p>
   <div class="loc"><span dir="ltr">${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}</span><a class="btn ghost sm" target="_blank" rel="noopener" href="https://maps.google.com/?q=${b.lat},${b.lng}">قوقل ماب</a></div></div>
+  ${!h&&b.k==='bank'&&nearAtms(b).length?`<label class="chkline"><input type="checkbox" id="bAtm" checked> وإطفاء الـATM اللي جنبه (${nearAtms(b).length})</label>`:''}
   <div class="dfoot"><div class="dacts"><button class="btn sm ${h?'ok':'ghost r'}" id="bHide">${ic('eye',16)} ${h?'إظهار بالتطبيق':'إخفاء من التطبيق'}</button>${h?'':`<button class="btn sm ghost" id="bEdit">${ic('edit',16)} تعديل</button>`}</div></div>`;
   D.classList.remove('anim');void D.offsetWidth;D.classList.add('anim');
-  $('dX').onclick=closeDrawer;$('bHide').onclick=()=>setHide(key,!h,b);
+  $('dX').onclick=closeDrawer;$('bHide').onclick=async()=>{if(!h&&$('bAtm')?.checked)for(const a of nearAtms(b))if(!hides.has(a.key))await DB.set('hidePoi',a.key,{key:a.key,k:a.k,name:a.name||'',lat:a.lat,lng:a.lng,at:Date.now()}).catch(()=>{});setHide(key,!h,b)};
   if($('bEdit'))$('bEdit').onclick=async()=>{await act(async()=>{const id=await DB.add('places',{cat:b.k,name:b.name||KN[b.k],lat:b.lat,lng:b.lng,uid:me,at:Date.now(),approved:true,byAdmin:true});await DB.set('hidePoi',key,{key,k:b.k,name:b.name||'',lat:b.lat,lng:b.lng,at:Date.now()});setTimeout(()=>openItem('places',id,false),300)},'هسه تكدر تعدله')};
   redraw();if(doFly||innerWidth<=820)fly(b,17)}
+const nearAtms=b=>base.filter(a=>a.k==='atm'&&dist([b.lng,b.lat],[a.lng,a.lat])<0.12);
 async function setHide(key,on,b){b=b||base.find(x=>x.key===key)||hides.get(key);
   await act(()=>on?DB.set('hidePoi',key,{key,k:b?.k||'',name:b?.name||'',lat:b?.lat||0,lng:b?.lng||0,at:Date.now()}):DB.del('hidePoi',key),on?'انخفت من التطبيق':'رجعت تطلع بالتطبيق ✓');
   if(sel?.base===key)setTimeout(()=>openBase(key,false),200)}
@@ -570,6 +605,7 @@ function start(){if(started)return;started=true;me=Auth.uid();
   DB.watch('reports',{},r=>{reports=r;refresh()});
   DB.watch('feedback',{},r=>{feedback=r;refresh()});
   DB.watch('alerts',{},r=>{roadAlerts=r;refresh()});
+  DB.watch('reviews',{},r=>{revs=r;refresh()});
   DB.watch('hidePoi',{},r=>{hides=new Map(r.map(x=>[x.key||x._id,{...x,key:x.key||x._id}]));refresh()});
   DB.watch('config',{},r=>{const c=r.find(x=>x._id==='app');cfg={requireApproval:true,tabs:{},...(c||{})};delete cfg._id;if(tab!=='cfg')draw()});
   fetch('data/places-iraq.json').then(r=>r.json()).then(a=>{base=a.map(x=>({...x,key:placeKey(x)}));refresh()}).catch(()=>{});

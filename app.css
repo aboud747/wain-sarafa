@@ -579,3 +579,34 @@ body.navmode .bar,body.navmode .mapctl,body.navmode #cards,body.navmode .demo,bo
 .me.puck .cone{display:none}
 .me.puck .dot{width:44px;height:44px;border-width:4px;background:linear-gradient(180deg,#4f9bff,#1a5fd8);box-shadow:0 0 0 10px rgba(47,128,255,.18),0 8px 16px rgba(0,0,0,.35);position:relative}
 .me.puck .dot::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;margin:-12px 0 0 -9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:20px solid #fff}
+/* ===== سعر الدولار، الحالة المباشرة، التقييمات ===== */
+.st.live{animation:pulseB 2.4s ease-in-out infinite}
+@keyframes pulseB{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent)}}
+.meta2{display:flex;gap:8px;align-items:center;margin:3px 0 2px;flex-wrap:wrap}
+.rate{font-size:12.5px;font-weight:800;color:#15803d;background:#dcfce7;padding:1px 8px;border-radius:10px}
+body.night .rate{background:#14361f;color:#7ee2a4}
+.avg{font-size:12.5px;font-weight:800;color:#b45309}.avg small{color:var(--mut);font-weight:600}
+.avg.big{font-size:15px;margin-inline-start:6px}
+.ratebox{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:var(--s3);border-radius:var(--r-m);background:linear-gradient(135deg,#dcfce7,#f0fdf4);color:#14532d}
+body.night .ratebox{background:linear-gradient(135deg,#14361f,#10281a);color:#c8f5d8}
+.ratebox>span{flex:1;font-weight:800;font-size:var(--t-s)}.ratebox>span small{display:block;font-weight:600;color:inherit;opacity:.7}
+.ratebox>div{text-align:center;min-width:76px}.ratebox b{display:block;font-size:20px;line-height:1.1}.ratebox div small{color:inherit;opacity:.7;font-size:11px}
+.stars{position:relative;display:inline-block;color:#d6dbd8;letter-spacing:1px;line-height:1}
+.stars::before{content:"★★★★★";position:absolute;inset:0;width:var(--v);overflow:hidden;color:#f59e0b;white-space:nowrap}
+html[dir=rtl] .stars::before{right:0;left:auto;direction:rtl}
+.rv{padding:10px 12px;margin-bottom:6px;border-radius:var(--r-s);background:var(--g2);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rv b{font-size:13px}.rv small{margin-inline-start:auto;font-size:11px}.rv p{width:100%;margin:2px 0 0;font-size:13.5px;line-height:1.6}
+.pick{display:flex;justify-content:center;gap:6px;direction:ltr;margin:6px 0 10px}
+.pick button{border:0;background:none;font-size:40px;line-height:1;color:#d6dbd8;transition:transform .2s var(--e-spring),color .2s}
+.pick button.on{color:#f59e0b;transform:scale(1.12)}
+.live3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.live3 button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border:2px solid var(--line);border-radius:var(--r-m);background:var(--card);font-weight:800;font-size:12.5px;color:var(--ink2);transition:all .2s}
+.live3 button[data-l=ok].on{border-color:#16a34a;background:#dcfce7;color:#15803d}
+.live3 button[data-l=nocash].on{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.live3 button[data-l=busy].on{border-color:#d97706;background:var(--wrnbg);color:var(--wrn)}
+.rate2 .f{min-width:0}.rate2 .btn{width:auto;flex:none;height:52px}
+.offr{margin:-8px 0 var(--s3);padding:7px 14px;border-radius:0 0 var(--r-m) var(--r-m);background:var(--g2);font-size:12.5px;font-weight:700;color:var(--ink2)}
+.note.lock{background:var(--g2);color:var(--ink2);border:1.5px dashed var(--g3)}
+.note.lock .anote{margin-top:6px;font-weight:700;color:var(--g)}
+#hMode.locked,#sSvcList.locked{opacity:.55;pointer-events:none}
+input.f:disabled{opacity:.6;background:var(--bg)}

@@ -93,7 +93,7 @@ const Auth={
 const authMsg=e=>({'bad-code':'الكود غلط أو انستخدم قبل','bad-phone':'هذا الكود مو لهذا الرقم','auth/email-already-in-use':'هذا الرقم مسجل من قبل، سوّ تسجيل دخول','auth/invalid-credential':'الرقم أو كلمة السر غلط','auth/wrong-password':'الرقم أو كلمة السر غلط','auth/user-not-found':'الرقم مو مسجل','auth/weak-password':'كلمة السر لازم 6 أحرف أو أكثر','auth/network-request-failed':'ماكو إنترنت'}[e?.code]||'صار خطأ، حاول مرة ثانية');
 
 // ===================== الخدمات والحالة =====================
-const CFG0={requireApproval:true,tabs:{sarafa:true,bank:true,atm:true,fuel:true,mech:false},notice:'',noticeColor:'g'};
+const CFG0={requireApproval:true,tabs:{sarafa:true,bank:true,atm:true,fuel:true,mech:false},dollar:false,notice:'',noticeColor:'g'};
 let cfg={...CFG0};
 let hiddenPoi=new Set();   // أماكن من الخريطة الجاهزة خفّاها المدير
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#475569';
@@ -144,7 +144,16 @@ function seedDemo(){
     d1:{cat:CAT,ownerId:'demo',name:'صرافة مثال ١',phone:'07700000001',lat:33.3128,lng:44.3615,svc:[{name:'توديع طلبات',color:'#ea580c',fee:0},{name:'ماستر كارد',color:'#2563eb',fee:1500},{name:'زين كاش',color:'#16a34a',fee:0}],open:'09:00',close:'21:00',mode:'auto',approved:true,createdAt:now-40*DAY},
     d2:{cat:CAT,ownerId:'demo',name:'صرافة مثال ٢',phone:'07700000002',lat:33.3225,lng:44.379,svc:[{name:'توديع توترز',color:'#16a34a',fee:0},{name:'بريد',color:'#7c3aed',fee:null},{name:'ماستر كارد',color:'#2563eb',fee:1000}],open:'10:00',close:'23:00',mode:'auto',approved:true,createdAt:now-20*DAY},
     d3:{cat:CAT,ownerId:'demo',name:'صرافة مثال ٣',phone:'07700000003',lat:33.305,lng:44.388,svc:[{name:'توديع طلبات',color:'#ea580c',fee:0},{name:'توديع توترز',color:'#16a34a',fee:0}],open:'08:00',close:'16:00',mode:'open',approved:true,createdAt:now-2*DAY}});
+  // أمثلة: سعر دولار وحالة مباشرة (تتجدد كل مرة حتى تبين بالنسخة التجريبية)
+  if(sh.d1&&!sh.d1.rate)Object.assign(sh.d1,{rate:{sell:145500,buy:144500,at:now-40*60000},live:{s:'ok',at:now-15*60000}});
+  if(sh.d2&&!sh.d2.rate)Object.assign(sh.d2,{rate:{sell:145250,buy:144250,at:now-2*3600000},live:{s:'busy',at:now-30*60000}});
+  if(sh.d3&&!sh.d3.rate)Object.assign(sh.d3,{rate:{sell:145750,buy:144750,at:now-5*3600000}});
   DB._save('shops',sh);
+  const rv=DB._load('reviews');const addR=(k,o)=>{if(!rv[k])rv[k]=o};
+  addR('d1_a',{shopId:'d1',uid:'a',stars:5,text:'سريعين والتوديع ما ياخذ دقيقة',name:'علي',at:now-3*3600000,approved:true});
+  addR('d1_b',{shopId:'d1',uid:'b',stars:4,text:'زين بس أحيانًا زحمة العصر',name:'حسين',at:now-26*3600000,approved:true});
+  addR('d2_c',{shopId:'d2',uid:'c',stars:5,text:'أرخص سعر بالمنطقة',name:'مصطفى',at:now-5*3600000,approved:true});
+  DB._save('reviews',rv);
 }
 
 // ===================== الخريطة (3D) =====================
@@ -440,9 +449,19 @@ function drawHome(){
   hs.innerHTML=`<span class="big"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4">${st.open?'<path d="M5 12l5 5 9-10"/>':'<path d="M6 6l12 12M18 6L6 18"/>'}</svg></span>
     <span><b>${esc(st.label||'حدد الدوام')}</b><span>هيج تطلع صرافتك للزبائن هسه${hoursTxt(s)&&hoursTxt(s)!==st.label?' · '+esc(hoursTxt(s)):''}</span></span>`;
   drawStats();
+  {const L=s.locks||{},names={name:'الاسم',phone:'الرقم',location:'المكان',services:'الخدمات',hours:'الدوام',rate:'سعر الدولار',live:'«وضعك هسه»'},on=Object.keys(names).filter(k=>L[k]);
+   $('hLock').hidden=!on.length&&!s.adminNote;$('hLock').innerHTML=(on.length?`🔒 الإدارة قفلت: ${on.map(k=>names[k]).join('، ')}`:'')+(s.adminNote?`<div class="anote">💬 ${esc(s.adminNote)}</div>`:'');
+   $('hMove').hidden=!!L.location;$('hMode').classList.toggle('locked',!!L.hours);$('hLive').parentElement&&($('hLive').hidden=!!L.live,$('hLiveT').hidden=!!L.live,$('hLive').previousElementSibling.hidden=!!L.live)}
+  $('hRate').hidden=cfg.dollar!==true||!!s.locks?.rate;
+  {const l=liveOf(s);$('hLive').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));$('hLiveT').textContent=l?'تحدّثت '+relT(s.live.at)+' · تختفي بعد 3 ساعات':'اضغط وحدة حتى يعرف الزبون وضعك هسه';
+   $('rSell').value=s.rate?.sell||'';$('rBuy').value=s.rate?.buy||'';$('rateT').textContent=rateOk(s)?'تحدّث '+relT(s.rate.at)+' · يختفي بعد 24 ساعة':'حدّثه كل يوم حتى تطلع بقائمة «أرخص دولار»'}
   $('hSvc').innerHTML=svcs(s).length?svcs(s).map(x=>`<div class="dep"${cst(x.color)}><span>${esc(x.name)}</span>${feeTxt(x)?`<b>${esc(feeTxt(x))}</b>`:''}</div>`).join(''):'<p class="hint" style="grid-column:1/-1">ما ضفت خدمات بعد. اضغط «تعديل البيانات».</p>';
 }
-$('hMode').onclick=async e=>{const b=e.target.closest('button');const s=myShop;if(!b||!s||b.dataset.m===(s.mode||'auto'))return;
+$('hLive').onclick=async e=>{const b=e.target.closest('[data-l]');const s=myShop;if(!b||!s)return;const was=liveOf(s)===b.dataset.l;s.live=was?{s:'',at:0}:{s:b.dataset.l,at:Date.now()};drawHome();
+  try{await DB.update('shops',s._id,{live:s.live,updated:Date.now()});toast(was?'انشالت الحالة':'تحدّثت ✓ الزبائن يشوفونها هسه')}catch(err){toast(errMsg(err))}};
+$('rateSave').onclick=async()=>{const s=myShop;if(!s)return;const sell=Math.round(+$('rSell').value),buy=Math.round(+$('rBuy').value)||0;if(!(sell>1000&&sell<1000000))return toast('اكتب سعر البيع لكل 100 دولار، مثلاً 145500');
+  s.rate={sell,buy,at:Date.now()};try{await DB.update('shops',s._id,{rate:s.rate,updated:Date.now()});drawHome();toast('تحدّث السعر ✓')}catch(err){toast(errMsg(err))}};
+$('hMode').onclick=async e=>{const b=e.target.closest('button');const s=myShop;if(s?.locks?.hours)return toast('الإدارة قفلت الدوام');if(!b||!s||b.dataset.m===(s.mode||'auto'))return;
   const old=s.mode;s.mode=b.dataset.m;drawHome();
   try{await DB.update('shops',s._id,{mode:s.mode,updated:Date.now()});toast({auto:'صرافتك تفتح وتسد حسب الدوام',open:'صرافتك مفتوحة هسه ✓',closed:'صرافتك مسكّرة هسه'}[s.mode])}
   catch(err){s.mode=old;drawHome();toast(errMsg(err))}};
@@ -477,6 +496,7 @@ let weekDraft={};
 function fillForm(s){
   const p=edit?{}:(ls.get('pendingShop',null)||{});
   $('sName').value=s?.name||p.name||'';$('sPhone').value=s?.phone||p.phone||'';$('sNear').value=s?.near||'';
+  {const L=(!edit&&s?.locks)||{};$('sName').disabled=!!L.name;$('sPhone').disabled=!!L.phone;$('sOpen').disabled=$('sClose').disabled=!!L.hours;$('sWeekBox').hidden=!!L.hours;$('sSvcAdd').hidden=!!L.services;$('sSvcList').classList.toggle('locked',!!L.services);$('editLoc').hidden=!!L.location}
   $('sOpen').value=s?.open||'09:00';$('sClose').value=s?.close||'22:00';weekDraft=JSON.parse(JSON.stringify(s?.week||{}));weekEditor($('sWeek'),weekDraft,()=>({open:$('sOpen').value,close:$('sClose').value}));$('sWeekBox').open=hasWeek({week:weekDraft});
   svcDraft=s?svcs(s).map(x=>({...x})):[];svcEdit=-1;$('svForm').hidden=true;drawSvcList();$('delShop').hidden=!s;
 }
@@ -493,6 +513,7 @@ $('oStep2').addEventListener('submit',async e=>{
     svc:svcDraft.map(x=>({name:x.name,color:okColor(x.color),fee:x.fee??null})),services:svcDraft.map(x=>x.name),
     lat:+(+at.lat).toFixed(6),lng:+(+at.lng).toFixed(6),updated:Date.now()};
   delete d._id;if(!T&&!edit)for(const k of['approved','hidden'])delete d[k];
+  {const L=(!edit&&T?.locks)||{};const keep=f=>{for(const k of f){if(T&&k in T)d[k]=T[k];else delete d[k]}};if(L.name)keep(['name']);if(L.phone)keep(['phone']);if(L.services)keep(['svc','services']);if(L.hours)keep(['open','close','week','mode']);if(L.location)keep(['lat','lng'])}
   $('sSave').disabled=true;
   try{await DB.set('shops',id,d);
     if(edit){toast('انحفظت الصرافة ✓');doneAdminEdit()}
@@ -524,7 +545,7 @@ function goTo(s,ext){
   if($('navIn'))$('navIn').onclick=()=>{if($('navRem').checked)ls.set('nav','a');$('modal').hidden=true;startRoute(s)};
   $('mBody').querySelector('.navs').onclick=e=>{const a=e.target.closest('.navopt');if(!a)return;if($('navRem').checked)ls.set('nav',a.dataset.k);setTimeout(()=>$('modal').hidden=true,300)};
 }
-const F={OPEN:'مفتوح هسه',MINE:'شغلي',FAV:'المفضلة ♥'};
+const F={OPEN:'مفتوح هسه',MINE:'شغلي',FAV:'المفضلة ♥',CHEAP:'أرخص دولار 💵',LIVE:'يقبل توديع هسه'};
 function enterGuest(){
   $('guest').hidden=false;setSheet('peek');firstList=true;{const f=['sarafa','bank','atm','fuel','mech'].find(k=>cfg.tabs?.[k]!==false)||'sarafa';kind=f;setTimeout(()=>{setKind(f);applyCfg()},0)}
   $('gList').innerHTML=skels(3);
@@ -536,11 +557,11 @@ function enterGuest(){
 $('gSearch').addEventListener('input',()=>{search=$('gSearch').value.trim();renderGuest(true)});
 $('gSearch').addEventListener('focus',()=>setSheet('full'));
 $('gFilter').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.s||null;renderGuest(true)};
-function passFilter(s){if(!filter)return true;if(filter===F.FAV)return isFav('s:'+s._id);if(filter===F.OPEN)return status(s).open===true;if(filter===F.MINE)return mineCount(s)>0;return svcNames(s).includes(filter)}
+function passFilter(s){if(!filter)return true;if(filter===F.CHEAP)return rateOk(s);if(filter===F.LIVE)return liveOf(s)==='ok';if(filter===F.FAV)return isFav('s:'+s._id);if(filter===F.OPEN)return status(s).open===true;if(filter===F.MINE)return mineCount(s)>0;return svcNames(s).includes(filter)}
 function listShops(){
   const q=nrm(search),o=origin(),mc=myComp().length;
   return shops.filter(s=>passFilter(s)&&(!q||nrm([s.name,...svcNames(s)].join(' ')).includes(q)))
-    .map(s=>({...s,km:dist(o,[+s.lng,+s.lat])})).sort((a,b)=>(mc?(mineCount(b)>0)-(mineCount(a)>0):0)||a.km-b.km);
+    .map(s=>({...s,km:dist(o,[+s.lng,+s.lat])})).sort((a,b)=>filter===F.CHEAP?(+a.rate.sell-+b.rate.sell)||a.km-b.km:(mc?(mineCount(b)>0)-(mineCount(a)>0):0)||a.km-b.km);
 }
 function renderGuest(anim){
   if(mode!=='guest')return;
@@ -554,7 +575,7 @@ function renderGuest(anim){
   }
   if(firstList&&shops.length){anim=true;firstList=false}
   if(anim){$('gList').classList.add('anim');clearTimeout(renderGuest.t);renderGuest.t=setTimeout(()=>$('gList').classList.remove('anim'),1400)}
-  const fl=[['','الكل'],...(favs().some(k=>k.startsWith('s:'))?[[F.FAV]]:[]),[F.OPEN],...(myComp().length?[[F.MINE]]:[]),...allSvc().slice(0,20).map(x=>[x.name,null,x.color])];
+  const fl=[['','الكل'],...(favs().some(k=>k.startsWith('s:'))?[[F.FAV]]:[]),[F.OPEN],...(shops.some(rateOk)?[[F.CHEAP]]:[]),...(shops.some(s=>liveOf(s)==='ok')?[[F.LIVE]]:[]),...(myComp().length?[[F.MINE]]:[]),...allSvc().slice(0,20).map(x=>[x.name,null,x.color])];
   $('gFilter').innerHTML=fl.map(([v,t,c])=>`<button class="chip ${(filter||'')===v?'on':''}" data-s="${esc(v)}"${c?cst(c):''}>${esc(t||v)}</button>`).join('');
   const mcs=myComp();$('gBestSub').textContent=mcs.length?mcs.join(' · '):'اختار شنو تشتغل أول';$('gBestChg').hidden=!mcs.length;
   const list=listShops();renderCards(list.map(s=>({...s,k:null,st:status(s).label})));
@@ -562,8 +583,8 @@ function renderGuest(anim){
   $('gHead').textContent=list.length?(meLL?`الأقرب لك (${list.length})`:`الصرافات (${list.length})`):'';
   $('gList').innerHTML=recentHTML()+(list.length?list.slice(0,30).map((s,i)=>{const d=fmtKm(s.km),mine=mcs.length&&mineCount(s)>0;
     return `<button class="shop${mine?' mine':''}" data-id="${esc(s._id)}" style="--i:${i}">
-    <span class="ico">${ic('sarafa',24)}</span><span class="t"><b>${esc(s.name)}${s.verified?`<span class="vbad" title="موثّقة">${ic('verified',16,2)}</span>`:''}${stBadge(s)}</b>
-    <span class="tags">${svcs(s).slice(0,4).map(x=>`<span${cst(x.color)}>${esc(x.name)}</span>`).join('')}${svcs(s).length>4?`<span>+${svcs(s).length-4}</span>`:''}</span></span>
+    <span class="ico">${ic('sarafa',24)}</span><span class="t"><b>${esc(s.name)}${s.verified?`<span class="vbad" title="موثّقة">${ic('verified',16,2)}</span>`:''}${stBadge(s)}${liveBadge(s)}</b>
+    ${rateTag(s)||avgTag(s)?`<span class="meta2">${rateTag(s)}${avgTag(s)}</span>`:''}<span class="tags">${svcs(s).slice(0,4).map(x=>`<span${cst(x.color)}>${esc(x.name)}</span>`).join('')}${svcs(s).length>4?`<span>+${svcs(s).length-4}</span>`:''}</span></span>
     <span class="km">${d[0]}<small>${d[1]}</small><small>~${eta(s.km)} د</small></span></button>`}).join('')
     :emptyArt(filter||search?'ماكو صرافات بهالبحث':'ماكو صرافات مسجلة بعد',filter||search?'جرّب كلمة ثانية أو شيل الفلتر':'أول ما تسجل صرافات تطلع هنا'));
 }
@@ -597,7 +618,7 @@ $('gNear').onclick=()=>{loadPoi();const x=poiList[0];if(!x){fetchArea();return t
 // ---- زر «أقرب توديع إلي»
 $('gBest').onclick=()=>{
   const mc=myComp(),o=origin();if(!mc.length)return pickWork(true);
-  const ok=shops.filter(s=>status(s).open!==false).map(s=>({s,km:dist(o,[+s.lng,+s.lat]),m:mineCount(s)})).filter(x=>x.m>0);
+  const ok=shops.filter(s=>status(s).open!==false&&liveOf(s)!=='nocash').map(s=>({s,km:dist(o,[+s.lng,+s.lat]),m:mineCount(s)})).filter(x=>x.m>0);
   const c=ok.filter(x=>x.m===mc.length).sort((a,b)=>a.km-b.km)[0]||ok.sort((a,b)=>b.m-a.m||a.km-b.km)[0];
   if(!c)return toast('ماكو صرافة مفتوحة بيها '+mc.join(' أو ')+' قريبة');
   toast(`أقرب توديع إلك: ${c.s.name} (${fmtKm(c.km).join(' ')})`);openDetail(c.s._id);
@@ -632,14 +653,17 @@ $('dBody').addEventListener('click',e=>{if(e.target.closest('#dGo')){const s=poi
 function drawDetail(){
   const s=shops.find(x=>x._id===openId);if(!s)return;
   const km=dist(origin(),[+s.lng,+s.lat]);document.documentElement.style.setProperty('--kc',KC.sarafa);
-  $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic('sarafa',28)}</span><div><h3>${esc(s.name)}${s.verified?`<span class="vbad" title="موثّقة">${ic('verified',16,2)}</span>`:''}</h3><div class="meta" style="margin:2px 0 0">${s.verified?'<span class="st o">موثّقة ✓</span>':''}${stBadge(s).replace('margin-inline-start:6px','')}${hoursTxt(s)&&hoursTxt(s)!==status(s).label?`<span>${ic('clock',14)} ${esc(hoursTxt(s))}</span>`:''}</div></div></div>
+  $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic('sarafa',28)}</span><div><h3>${esc(s.name)}${s.verified?`<span class="vbad" title="موثّقة">${ic('verified',16,2)}</span>`:''}</h3><div class="meta" style="margin:2px 0 0">${s.verified?'<span class="st o">موثّقة ✓</span>':''}${liveBadge(s)}${stBadge(s).replace('margin-inline-start:6px','')}${hoursTxt(s)&&hoursTxt(s)!==status(s).label?`<span>${ic('clock',14)} ${esc(hoursTxt(s))}</span>`:''}</div></div></div>
   ${s.near?`<div class="nearl">${ic('gmap',16)}<span>${esc(s.near)}</span></div>`:''}
   ${bigNums(km)}
+  ${rateHTML(s)}
   ${weekHTML(s)?`<div class="lbl">الدوام</div>${weekHTML(s)}`:''}
   ${svcs(s).length?`<div class="lbl">الخدمات</div><div class="deps">${svcs(s).map(x=>`<div class="dep"${cst(x.color)}><span>${esc(x.name)}</span>${feeTxt(x)?`<b>${esc(feeTxt(x))}</b>`:''}</div>`).join('')}</div>`:''}
-  <div class="acts ${s.phone?'two':'one'}"><button class="p" id="dGo">${ic('nav',22,2.4)}وديني</button>${s.phone?`<a href="tel:${esc(s.phone)}">${ic('phone',20)}اتصال</a>`:''}</div>
-  ${s.phone?`<p class="hint" style="text-align:center;margin:4px 0 0" dir="ltr">${esc(s.phone)}</p>`:''}
-  ${minorHTML('s:'+s._id)}`;
+  <div class="acts ${s.phone&&!s.hidePhone?'two':'one'}"><button class="p" id="dGo">${ic('nav',22,2.4)}وديني</button>${s.phone&&!s.hidePhone?`<a href="tel:${esc(s.phone)}">${ic('phone',20)}اتصال</a>`:''}</div>
+  ${s.phone&&!s.hidePhone?`<p class="hint" style="text-align:center;margin:4px 0 0" dir="ltr">${esc(s.phone)}</p>`:''}
+  ${minorHTML('s:'+s._id)}
+  ${s.noReviews?'':reviewsHTML(s)}`;
+  if($('dRate'))$('dRate').onclick=()=>reviewModal(s);
   $('dBody').querySelectorAll('[data-to]').forEach(countUp);bindMinor({t:'shop',id:s._id,key:'s:'+s._id,name:s.name,k:'sarafa',lat:+s.lat,lng:+s.lng});
 }
 
@@ -743,7 +767,8 @@ const ICONS={
   crash:'<path d="M4 17v-4l2-4h7l2 4v4M3 17h13"/><path d="M17 4l1.5 3 3-1-1.5 3 2.5 2"/>',
   shield:'<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v5M12 15.8v.2"/>',
   barrier:'<rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M7 8l-3 5M12 8l-3 5M17 8l-3 5M21 8l-3 5M6 13v7M18 13v7"/>',
-  noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>'
+  noentry:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>',
+  star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
@@ -797,7 +822,7 @@ let cardItems=[],cardAuto=false,cardT=null;
 function renderCards(items){
   cardItems=items.slice(0,6);const box=$('cards');
   box.innerHTML=cardItems.map((x,i)=>{const d=fmtKm(x.km);return `<div class="card2${i===0?' on':''}" data-i="${i}"><span class="ico">${ic(KI[x.k||'sarafa'],22)}</span>
-    <span class="t"><b>${esc(x.name)}</b><small>${d[0]} ${d[1]} · ~${eta(x.km)} دقيقة${x.st?' · '+esc(x.st):''}</small></span><button class="go" data-go="${i}" aria-label="وديني">${ic('nav',20)}</button></div>`}).join('');
+    <span class="t"><b>${esc(x.name)}</b><small>${d[0]} ${d[1]} · ~${eta(x.km)} دقيقة${x.st?' · '+esc(x.st):''}${x.rate&&!x.k&&rateOk(x)?' · 💵 '+(+x.rate.sell).toLocaleString('en'):''}</small></span><button class="go" data-go="${i}" aria-label="وديني">${ic('nav',20)}</button></div>`}).join('');
   updateCards();
 }
 function updateCards(){const box=$('cards');box.classList.toggle('off',!(mode==='guest'&&!$('guest').hidden&&$('guest').dataset.s==='peek'&&cardItems.length&&!openId&&!poiOpen))}
@@ -945,6 +970,30 @@ async function drawStats(){const s=myShop,b=$('hStats');if(!s||!b)return;
   b.innerHTML=`<div class="lbl">إحصائيات آخر 7 أيام</div><div class="stats">${cell('eye','شافوا صرافتك','views')}${cell('nav','ضغطوا «وديني»','navs')}${cell('phone','اتصلوا','calls')}</div>`;
   b.querySelectorAll('[data-to]').forEach(countUp)}
 
+// ===================== سعر الدولار، الحالة المباشرة، التقييمات =====================
+const RATE_TTL=24*H,LIVE_TTL=3*H;
+const rateOk=s=>cfg.dollar===true&&s.rate&&+s.rate.sell>0&&Date.now()-(s.rate.at||0)<RATE_TTL;
+const liveOf=s=>s.live&&Date.now()-(s.live.at||0)<LIVE_TTL?s.live.s:null;
+const LIVE={ok:['يقبل توديع هسه','o','check'],nocash:['ما عنده كاش هسه','c','close'],busy:['زحمة هسه','w','clock']};
+const liveBadge=s=>{const l=liveOf(s);return l&&LIVE[l]?`<span class="st ${LIVE[l][1]} live">${LIVE[l][0]}</span>`:''};
+const rateTag=s=>rateOk(s)?`<span class="rate">💵 ${(+s.rate.sell).toLocaleString('en')}</span>`:'';
+let reviews=[];const revOf=id=>reviews.filter(r=>r.shopId===id);
+const avgOf=id=>{const R=revOf(id);return R.length?{a:R.reduce((x,r)=>x+(+r.stars||0),0)/R.length,n:R.length}:null};
+const starsHTML=(v,sz=14)=>`<span class="stars" style="--v:${(v/5*100).toFixed(0)}%;font-size:${sz}px">★★★★★</span>`;
+const avgTag=s=>{if(s.noReviews)return'';const A=avgOf(s._id);return A?`<span class="avg">★ ${A.a.toFixed(1)} <small>(${A.n})</small></span>`:''};
+function reviewModal(s){const mine=revOf(s._id).find(r=>r.uid===meId());let st=mine?.stars||0;
+  modal(`<h3>قيّم ${esc(s.name)}</h3><div class="pick" id="rvPick">${[1,2,3,4,5].map(i=>`<button data-s="${i}" class="${i<=st?'on':''}">★</button>`).join('')}</div>
+  <textarea class="f" id="rvT" maxlength="200" style="height:80px;padding-top:10px" placeholder="شنو عجبك أو شنو ما عجبك؟ (اختياري)">${esc(mine?.text||'')}</textarea>
+  <p class="hint">التقييم يطلع للكل بعد مراجعة الإدارة.</p><button class="btn" id="rvGo" ${st?'':'disabled'}>إرسال التقييم</button>`);
+  $('rvPick').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;st=+b.dataset.s;$('rvPick').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.s<=st));$('rvGo').disabled=false;tick()};
+  $('rvGo').onclick=async()=>{$('rvGo').disabled=true;try{const uid=await Auth.anon();await DB.set('reviews',s._id+'_'+uid,{shopId:s._id,uid,stars:st,text:$('rvT').value.trim().slice(0,200),name:meProf?.name||'',at:Date.now()});
+    $('modal').hidden=true;toast('وصل تقييمك ✓ يطلع بعد المراجعة')}catch(e){toast(errMsg(e));$('rvGo').disabled=false}}}
+function rateHTML(s){if(!rateOk(s))return'';return `<div class="ratebox"><span>💵 سعر الدولار اليوم <small>${relT(s.rate.at)} · لكل 100$</small></span><div><b>${(+s.rate.sell).toLocaleString('en')}</b><small>بيع</small></div>${+s.rate.buy?`<div><b>${(+s.rate.buy).toLocaleString('en')}</b><small>شراء</small></div>`:''}</div>${cfg.officialRate?.v?`<div class="offr">السعر الرسمي <b>${(+cfg.officialRate.v).toLocaleString('en')}</b> · فرق السوق <b>${(+s.rate.sell-cfg.officialRate.v>0?'+':'')}${(+s.rate.sell-cfg.officialRate.v).toLocaleString('en')}</b></div>`:''}`}
+function reviewsHTML(s){const R=revOf(s._id).sort((a,b)=>(b.at||0)-(a.at||0)),A=avgOf(s._id);
+  return `<div class="lbl">التقييمات ${A?`<span class="avg big">★ ${A.a.toFixed(1)} <small>(${A.n})</small></span>`:''}</div>
+  ${R.slice(0,3).map(r=>`<div class="rv">${starsHTML(r.stars)}<b>${esc(r.name||'زبون')}</b><small>${relT(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}</div>`).join('')}
+  <button class="btn ghost sm" id="dRate">${ic('star',16)} قيّم الصرافة</button>`}
+
 // ===================== المفضلة، البلاغات، المشاركة =====================
 const favs=()=>ls.get('favs',[]);const isFav=k=>favs().includes(k);
 async function setFavs(a){ls.set('favs',a);const u=Auth.uid();if(u&&meProf)await DB.update('users',u,{favs:a}).catch(()=>{})}
@@ -962,6 +1011,7 @@ function bindMinor(x){
       $('modal').hidden=true;toast('وصل البلاغ ✓ شكرًا، الإدارة راح تراجعه')}catch(e){toast(errMsg(e));$('repGo').disabled=false}}};
 }
 // ===================== اقتراحات الزبائن (توصل للوحة التحكم) =====================
+$('stShare').onclick=()=>{const u=APP.APP_URL||location.href.split('#')[0];const t=`جرّب تطبيق «وين الصرافة»: أقرب صرافة ومصرف و ATM وبنزين، وملاحة مثل ويز 👇\n${u}`;if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
 $('stFb').onclick=()=>{modal(`<h3>اقتراحك يهمنا</h3><p class="hint">شنو عجبك؟ شنو ناقص؟ أي مشكلة؟ تقرأها إدارة التطبيق.</p><textarea class="f" id="fbT" maxlength="500" style="height:120px;padding-top:10px" placeholder="اكتب هنا..."></textarea><button class="btn" id="fbGo">إرسال</button>`);
   $('fbGo').onclick=async()=>{const t=$('fbT').value.trim();if(t.length<3)return toast('اكتب شوية أكثر');$('fbGo').disabled=true;
     try{const uid=await Auth.anon();await DB.add('feedback',{text:t.slice(0,500),name:meProf?.name||'',uid,at:Date.now()});$('modal').hidden=true;toast('وصل ✓ شكرًا إلك')}catch(e){toast(errMsg(e));$('fbGo').disabled=false}}};
@@ -1175,7 +1225,8 @@ $('goOwner').disabled=$('goGuest').disabled=true;
     DB.watch('config',{},rows=>{const c=rows.find(r=>r._id==='app');cfg={...CFG0,...(c||{})};cfg.tabs={...CFG0.tabs,...(c?.tabs||{})};delete cfg._id;applyCfg();if(mode==='guest')renderGuest()});
     DB.watch('hidePoi',{},rows=>{hiddenPoi=new Set(rows.map(r=>r.key||r._id));dedC.key='';if(mode==='guest')refreshPois()});
     DB.watch('places',{},r=>{allPlaces=r;filterPlaces()});
-    DB.watch('alerts',{},r=>{alerts=r;drawAlerts()});setInterval(()=>drawAlerts(),60000);
+    DB.watch('alerts',{},r=>{alerts=r;drawAlerts()});
+    DB.watch('reviews',{where:[['approved','==',true]]},r=>{reviews=r;if(mode==='guest'){renderGuest();if(openId)drawDetail()}});setInterval(()=>drawAlerts(),60000);
     $('goOwner').disabled=$('goGuest').disabled=false;loadMe();
     DB.query('shops',{}).then(r=>{const v=r.filter(visible),o=v.filter(s=>status(s).open===true).length;
       const np=Object.keys(PS.items).length;$('miniStats').innerHTML=(v.length?`<div><b>${v.length}</b>صرافة مسجلة</div><div><b>${o}</b>مفتوحة هسه</div>`:'')+(np?`<div><b>${np.toLocaleString('en')}</b>مكان على الخريطة</div>`:'')}).catch(()=>{});

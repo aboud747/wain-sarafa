@@ -223,3 +223,13 @@ body.moving .drawer,body.moving .panel{opacity:.35;pointer-events:none;transitio
 .dstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
 .dstats>div{display:flex;flex-direction:column;align-items:center;padding:8px;border-radius:12px;background:var(--card);color:var(--g)}
 .dstats b{font-size:20px;color:var(--ink);line-height:1.2}
+.stars2{color:#f59e0b;font-size:15px;letter-spacing:1px;white-space:nowrap}.stars2 i{color:#d6dbd8;font-style:normal}
+/* مفتاح تشغيل/إطفاء */
+.sw{position:relative;flex:none;cursor:pointer}.sw input{display:none}
+.sw span{display:block;width:46px;height:28px;border-radius:20px;background:var(--line);transition:background .25s}
+.sw span::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .3s var(--e-spring)}
+.sw input:checked+span{background:#16a34a}.sw input:checked+span::after{transform:translateX(-18px)}
+.bulk{display:flex;align-items:center;gap:6px;margin:10px 0 4px;font-size:13px;font-weight:700;color:var(--ink2)}.bulk span{flex:1}
+.locks{display:flex;flex-direction:column;gap:6px;margin:16px 0 4px;padding:12px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+.locks>b{display:flex;align-items:center;gap:6px}.locks .tg div{font-size:13px}.locks label{margin:4px 0 0}
+.chkline{display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:10px 12px;border-radius:12px;background:var(--wrnbg);color:var(--wrn);font-weight:700;font-size:13px}

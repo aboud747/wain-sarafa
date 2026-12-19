@@ -140,8 +140,17 @@
   <h3 id="hName"></h3>
   <p class="hint">التغييرات تنحفظ وتطلع للزبائن فورًا</p>
   <div class="note warn" id="hPending" hidden>صرافتك بانتظار موافقة إدارة التطبيق، وبعدها تطلع للزبائن.</div>
+  <div class="note lock" id="hLock" hidden></div>
   <div class="hero2" id="hState"></div>
   <div id="hStats"></div>
+  <div class="lbl">وضعك هسه</div>
+  <div class="live3" id="hLive"><button data-l="ok"><span class="i" data-ic="check" data-sz="20"></span>يقبل توديع</button><button data-l="nocash"><span class="i" data-ic="close" data-sz="20"></span>ما عندي كاش</button><button data-l="busy"><span class="i" data-ic="clock" data-sz="20"></span>زحمة</button></div>
+  <p class="hint" id="hLiveT" style="margin:-4px 0 12px"></p>
+  <div id="hRate" hidden>
+  <div class="lbl">سعر الدولار اليوم <small>(لكل 100$ بالدينار)</small></div>
+  <div class="hours rate2"><input class="f" id="rSell" type="number" inputmode="numeric" placeholder="بيع، مثلاً 145500"><input class="f" id="rBuy" type="number" inputmode="numeric" placeholder="شراء (اختياري)"><button class="btn sm" type="button" id="rateSave">تحديث</button></div>
+  <p class="hint" id="rateT" style="margin:-4px 0 12px"></p>
+  </div>
   <div class="lbl">حالة الصرافة</div>
   <div class="seg" id="hMode"><button data-m="auto">حسب الدوام</button><button data-m="open">مفتوح هسه</button><button data-m="closed">مسكّر</button></div>
   <div class="lbl">خدماتك</div>
@@ -254,6 +263,7 @@
   <div class="seg" id="stTheme"><button data-v="auto">تلقائي</button><button data-v="day">نهاري</button><button data-v="night">ليلي</button></div>
   <p class="hint" style="margin:-4px 0 10px">«تلقائي» يصير ليلي من 6 المسا لـ6 الصبح.</p>
   <label class="chk"><input type="checkbox" id="stBig"> خط كبير وأزرار أكبر (للسياقة)</label>
+  <button class="btn ghost sm" id="stShare" style="margin-top:8px">شارك التطبيق ويا أصدقائك</button>
   <button class="btn ghost sm" id="stFb" style="margin-top:8px">اقتراحاتك وملاحظاتك</button>
   <button class="btn ghost sm" id="stAbout" style="margin-top:8px">عن التطبيق</button>
 </div>
