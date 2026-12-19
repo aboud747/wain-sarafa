@@ -820,7 +820,7 @@ $('grab').onclick=()=>{const g=$('guest');if(g._dragged){g._dragged=false;return
 // ---- بطاقات أفقية فوق الخريطة: أقرب 6 أماكن
 let cardItems=[],cardAuto=false,cardT=null;
 function renderCards(items){
-  cardItems=items.slice(0,6);const box=$('cards');
+  cardItems=items.slice(0,1);/* اقتراح واحد بس حتى الخريطة تبين أكبر */const box=$('cards');
   box.innerHTML=cardItems.map((x,i)=>{const d=fmtKm(x.km);return `<div class="card2${i===0?' on':''}" data-i="${i}"><span class="ico">${ic(KI[x.k||'sarafa'],22)}</span>
     <span class="t"><b>${esc(x.name)}</b><small>${d[0]} ${d[1]} · ~${eta(x.km)} دقيقة${x.st?' · '+esc(x.st):''}${x.rate&&!x.k&&rateOk(x)?' · 💵 '+(+x.rate.sell).toLocaleString('en'):''}</small></span><button class="go" data-go="${i}" aria-label="وديني">${ic('nav',20)}</button></div>`}).join('');
   updateCards();

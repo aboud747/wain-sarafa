@@ -610,3 +610,19 @@ html[dir=rtl] .stars::before{right:0;left:auto;direction:rtl}
 .note.lock .anote{margin-top:6px;font-weight:700;color:var(--g)}
 #hMode.locked,#sSvcList.locked{opacity:.55;pointer-events:none}
 input.f:disabled{opacity:.6;background:var(--bg)}
+/* ===== واجهة الزبون أخف: الخريطة أكبر ===== */
+/* البحث داخل الشريط اللي فوق بدل اسم المدينة */
+body:has(#whereBtn:not([hidden])) #barTitle{visibility:hidden}
+.where{top:calc(var(--st) + 14px);height:44px;left:118px;right:66px;padding-inline:14px 4px;font-size:var(--t-s);box-shadow:none;background:var(--bg);border:1.5px solid var(--line);z-index:601}
+.where>b{width:36px;height:36px}
+html[dir=ltr] .where{left:66px;right:118px}
+body:has(#whereBtn:not([hidden])) .demo,body:has(#whereBtn:not([hidden])) .notice,body:has(#whereBtn:not([hidden])) .offline{top:calc(var(--st) + 74px)}
+/* بطاقة اقتراح وحدة */
+.cards{justify-content:center;overflow:hidden;padding-inline:14px}
+.card2{flex:1 1 auto;max-width:420px}
+/* القائمة: تبويبات + زر صغير */
+.kind button{height:44px}
+.best{padding:8px 12px;margin-bottom:var(--s2)}
+.best .bi{width:40px;height:40px;border-radius:13px}
+.best b{font-size:var(--t-m)}.best small{font-size:var(--t-xs)}
+#guest .addpl{margin-bottom:var(--s3)}
