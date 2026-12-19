@@ -1,4 +1,4 @@
-// وين الصرافة: السائق يلكى أقرب صرافة، وصاحب الصرافة يحط موقعه وخدماته
+// وين الصرافة: السائق يلكى أقرب صرافة، وصاحب المحل يحط موقعه وخدماته
 {
 const APP=window.APP||{};
 // نوع المكان: هسه صرافات بس. مستقبلًا نضيف محطات وقود ومصلّحين بنفس النظام
@@ -48,7 +48,7 @@ const DB={
     return this._q(c,o).onSnapshot(q=>cb(q.docs.map(d=>({...d.data(),_id:d.id}))),e=>console.warn(c,e))}
 };
 
-// ===================== حسابات أصحاب الصرافات =====================
+// ===================== حسابات أصحاب المحلات =====================
 const Auth={
   a:null,
   async init(){
@@ -145,7 +145,9 @@ function seedDemo(){
 
 // ===================== الخريطة (3D) =====================
 try{maplibregl.setRTLTextPlugin('lib/mapbox-gl-rtl-text.js',true)}catch(e){}
-let night=ls.get('night',false),big=ls.get('big',false),is3d=ls.get('3d',true);
+let themeMode=ls.get('nightMode',ls.get('night',false)?'night':'auto');
+const calcNight=()=>themeMode==='night'||(themeMode==='auto'&&(()=>{const h=new Date().getHours();return h>=18||h<6})());
+let night=calcNight(),big=ls.get('big',false),is3d=ls.get('3d',true);
 document.body.classList.toggle('night',night);document.body.classList.toggle('big',big);
 const city0=CITIES.find(c=>c[0]===ls.get('city','بغداد'))||CITIES[0];
 const map=new maplibregl.Map({container:'map',style:STYLE.day,center:[city0[2],city0[1]],zoom:11,pitch:0,maxPitch:70,attributionControl:{compact:true}});window.__m=map;
@@ -181,7 +183,7 @@ map.on('style.load',()=>{
   for(const l of map.getStyle().layers){
     if(l.type!=='symbol')continue;
     if(/^poi/.test(l.id)){map.setLayoutProperty(l.id,'visibility','none');continue}
-    if(l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',ar);
+    if(l.layout&&l.layout['text-field']&&!/shield|ref/.test(l.id)&&!JSON.stringify(l.layout['text-field']).includes('ref'))map.setLayoutProperty(l.id,'text-field',ar);
   }
   const srcs=map.getStyle().sources,src=Object.keys(srcs).find(k=>srcs[k].type==='vector');if(!src)return;POISRC=src;
   // المصارف و ATM: طبقة مخفية تقرا بيانات الخريطة، وطبقة مجمّعة نرسم بيها اللي محفوظ (تبقى بأي تكبير)
@@ -189,9 +191,8 @@ map.on('style.load',()=>{
   map.addLayer({id:'p-probe',type:'circle',source:src,'source-layer':'poi',minzoom:13,filter:['match',['get','class'],['bank','atm','fuel'],true,false],paint:{'circle-radius':1,'circle-opacity':0}});
   map.addSource('pois',{type:'geojson',data:poiGeo(),cluster:true,clusterRadius:42,clusterMaxZoom:13});
   const col=['match',['get','k'],'atm',POI.atm.color,'fuel',POI.fuel.color,POI.bank.color],halo=night?'#0d1a20':'#fff';
-  map.addLayer({id:'pc',type:'circle',source:'pois',filter:['has','point_count'],paint:{'circle-color':(POI[kind]||POI.bank).color,'circle-opacity':0.9,
-    'circle-radius':['step',['get','point_count'],15,10,19,50,24],'circle-stroke-width':3,'circle-stroke-color':halo}});
-  map.addLayer({id:'pc-n',type:'symbol',source:'pois',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-font':font,'text-size':13},paint:{'text-color':'#fff'}});
+  map.addLayer({id:'pc',type:'symbol',source:'pois',filter:['has','point_count'],layout:{'icon-image':'st-'+(POI[kind]?kind:'bank'),'icon-allow-overlap':true,'icon-size':['step',['get','point_count'],0.85,10,0.95,50,1.08],
+    'text-field':['get','point_count_abbreviated'],'text-font':font,'text-size':14,'text-allow-overlap':true,'text-offset':[0,-0.05]},paint:{'text-color':'#fff','text-halo-color':'rgba(0,0,0,.25)','text-halo-width':1}});
   map.addLayer({id:'pu',type:'symbol',source:'pois',filter:['!',['has','point_count']],
     layout:{'icon-image':['concat','pin-',['get','k']],'icon-anchor':'bottom','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],10,0.6,15,0.85,17,1]},
     paint:{'icon-opacity':1,'icon-opacity-transition':{duration:350}}});
@@ -203,6 +204,14 @@ map.on('style.load',()=>{
   else map.addLayer({id:'x-bld',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,
     paint:{'fill-extrusion-color':bcol,'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15,bh],'fill-extrusion-base':bb,'fill-extrusion-opacity':0.9}});
   try{map.setSky({'sky-color':night?'#08131a':'#9fd0f0','horizon-color':night?'#16303b':'#e8f4fb','fog-color':night?'#0d1a20':'#f3f6f2','sky-horizon-blend':0.6,'horizon-fog-blend':0.6,'fog-ground-blend':0.4})}catch(e){}
+  try{map.setLight({anchor:'viewport',color:'#ffffff',intensity:night?0.25:0.38,position:[1.4,210,35]})}catch(e){}
+  // خط من مكانك للمكان المختار + حلقة تنبض على الأرض تحته
+  map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]},lineMetrics:true});
+  map.addLayer({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round'},paint:{'line-color':KC.sarafa,'line-width':12,'line-opacity':0.18,'line-blur':4}});
+  map.addLayer({id:'route',type:'line',source:'route',layout:{'line-cap':'round'},paint:{'line-color':KC.sarafa,'line-width':4.5,'line-dasharray':[0,4,3]}});
+  map.addSource('selg',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'selg',type:'circle',source:'selg',paint:{'circle-pitch-alignment':'map','circle-color':KC.sarafa,'circle-opacity':0.2,'circle-radius':20,'circle-stroke-width':2.5,'circle-stroke-color':KC.sarafa,'circle-stroke-opacity':0.6}});
+  if(selPt)setRoute(selPt);
 });
 // ---- المصارف و ATM
 const POI={bank:{name:'مصرف',plural:'مصارف',color:'#1d4ed8',near:'أقرب مصرف إلي'},atm:{name:'صراف آلي',plural:'ATM',color:'#7c3aed',near:'أقرب ATM إلي'},
@@ -276,7 +285,7 @@ map.on('click','pu',e=>{const f=e.features[0];if(f)openPoi({k:f.properties.k,nam
 map.on('click','pc',e=>{const f=e.features[0];if(!f)return;map.getSource('pois').getClusterExpansionZoom(f.properties.cluster_id).then(z=>map.easeTo({center:f.geometry.coordinates,zoom:z+0.5})).catch(()=>map.easeTo({center:f.geometry.coordinates,zoom:map.getZoom()+2}))});
 function setKind(k){
   kind=k;$('gKind').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));paintKind(k);selectPlace(null);
-  if(map.getLayer('pc'))map.setPaintProperty('pc','circle-color',(POI[k]||POI.bank).color);
+  if(map.getLayer('pc'))map.setLayoutProperty('pc','icon-image','st-'+(POI[k]?k:'bank'));
   refreshPois();if(k!=='sarafa')fetchArea();
   const sar=k==='sarafa';$('gAddPl').hidden=sar;if(!sar)$('gAddPl').lastChild.textContent=ADDTXT[k].btn;$('gBest').hidden=!sar;$('gFilter').hidden=!sar;$('gNear').hidden=sar;
   if(!sar){$('gNearT').textContent=POI[k].near;$('gNear').style.setProperty('--c',POI[k].color);setTimeout(loadPoi,300)}
@@ -289,8 +298,9 @@ function openPoi(x){
   $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic(KI[x.k],28)}</span><div><h3>${esc(x.name)}</h3><span class="kbadge" style="--c:${P.color}">${P.name}</span></div></div>
   ${bigNums(km)}
   <div class="acts one"><button class="p" id="dGo">${ic('nav',22,2.4)}وديني</button></div>
-  <p class="hint" style="margin:8px 0 0">${x.u?'أضافها واحد من مستخدمي التطبيق.':'المعلومات من خرائط OpenStreetMap، وممكن الدوام أو المكان يكون تغيّر.'}</p>`;
-  $('dBody').querySelectorAll('[data-to]').forEach(countUp);selectPlace(x);
+  ${minorHTML(placeKey(x))}
+  <p class="hint" style="margin:8px 0 0">${x.u?'أضافه واحد من مستخدمي التطبيق.':'المعلومات من خرائط OpenStreetMap، وممكن الدوام أو المكان يكون تغيّر.'}</p>`;
+  $('dBody').querySelectorAll('[data-to]').forEach(countUp);selectPlace(x);bindMinor({t:x.u?'place':'poi',id:x.u||'',key:placeKey(x),name:x.name,k:x.k,lat:+x.lat,lng:+x.lng});
   requestAnimationFrame(()=>{padFor($('detail'));map.flyTo({center:[x.lng,x.lat],zoom:17,pitch:is3d?60:0,bearing:is3d?-25:0,duration:1400,essential:true})});
 }
 let mapErr=0;map.on('error',()=>{if(++mapErr===3)toast('الخريطة تحتاج إنترنت')});
@@ -308,7 +318,7 @@ function shopMarker(s,onClick,i=0){
   const dc=svcs(s).slice(0,4).map(x=>`<s style="background:${okColor(x.color)}"></s>`).join('');
   const o=status(s).open,key=s._id||'new';
   inner.className='mk'+(o===true?' live':'')+(seen.has(key)?'':' drop')+(s._id&&s._id===openId?' sel':'');inner.style.setProperty('--d',Math.min(i,12)*0.06+'s');seen.add(key);
-  inner.innerHTML=`<span class="ring"></span><div class="pin${o===false?' off':''}"><i>$</i></div>${dc?`<div class="dots">${dc}</div>`:''}`;
+  inner.innerHTML=`<span class="ring"></span><div class="pin${o===false?' off':''}"><i>${ic('sarafa',22,2.3)}</i><s></s></div>${dc?`<div class="dots">${dc}</div>`:''}`;
   el.appendChild(inner);
   if(onClick){el.style.cursor='pointer';el.addEventListener('click',e=>{e.stopPropagation();onClick()})}
   const m=new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,-9],pitchAlignment:'viewport',rotationAlignment:'viewport'}).setLngLat([+s.lng,+s.lat]).addTo(map);
@@ -345,8 +355,16 @@ function setMode(m){
 }
 $('back').onclick=async()=>{if(mode==='owner'){await Auth.signOut();toast('تم تسجيل الخروج')}setMode(null)};
 $('locBtn').onclick=()=>locate(mode==='guest'?15:18,()=>mode==='guest'&&renderGuest());
-$('goGuest').onclick=()=>setMode('guest');
-$('goOwner').onclick=()=>Auth.uid()?setMode('owner'):show('auth');
+// الزبون: حساب أو زائر. صاحب المحل: لازم حساب
+let authRole='owner';
+function openAuth(role){authRole=role;const c=role==='customer';
+  $('authTitle').textContent=c?'حساب زبون':'أصحاب المحلات';
+  $('authSub').textContent=c?'سوّ حساب حتى تنحفظ إعداداتك والأماكن اللي تضيفها، أو ادخل كزائر':'حط محلك على الخريطة حتى يلكاه الزبائن';
+  $('aName').placeholder=c?'اسمك':'اسم الصرافة';$('aName').autocomplete=c?'name':'organization';
+  $('aGuest').hidden=!c;$('aCodeBtn').hidden=c;if(!$('codeForm').hidden)$('aCodeBtn').click();$('aErr').textContent='';show('auth')}
+$('goGuest').onclick=()=>Auth.uid()||ls.get('asGuest',false)?setMode('guest'):openAuth('customer');
+$('goOwner').onclick=()=>Auth.uid()?setMode('owner'):openAuth('owner');
+$('aGuest').onclick=()=>{ls.set('asGuest',true);setMode('guest')};
 $('goAbout').onclick=()=>openAbout(true);
 $('aBack').onclick=()=>show('start');
 function modal(html){$('mBody').innerHTML=html;$('modal').hidden=false}
@@ -375,14 +393,18 @@ $('authForm').addEventListener('submit',async e=>{
   if(phone.length<10)return $('aErr').textContent='اكتب رقم هاتف صحيح';
   $('aSubmit').disabled=true;
   try{
-    if(authTab==='up'){await Auth.signUp(phone,$('aPass').value);ls.set('pendingShop',{name:$('aName').value.trim(),phone})}
+    const nm=$('aName').value.trim().slice(0,60);
+    if(authTab==='up'){if(authRole==='customer'&&!nm){$('aSubmit').disabled=false;return $('aErr').textContent='اكتب اسمك'}
+      await Auth.signUp(phone,$('aPass').value);if(authRole==='owner')ls.set('pendingShop',{name:nm,phone});
+      await DB.set('users',Auth.uid(),{name:authRole==='customer'?nm:'',phone,role:authRole,createdAt:Date.now()}).catch(()=>{})}
     else await Auth.signIn(phone,$('aPass').value);
-    $('aPass').value='';setMode('owner');
+    $('aPass').value='';ls.set('asGuest',false);loadMe();
+    if(authRole==='customer'){toast(authTab==='up'?'هلا '+nm+' ✓ انسوى حسابك':'هلا بيك ✓');setMode('guest')}else setMode('owner');
   }catch(err){$('aErr').textContent=authMsg(err)}
   $('aSubmit').disabled=false;
 });
 
-// ===================== صاحب الصرافة =====================
+// ===================== صاحب المحل =====================
 let myShop=null,picked=null,edit=null,isAdm=false;   // edit: المدير يضيف أو يعدل صرافة غيره
 const tgt=()=>edit?edit.shop:myShop;
 async function enterOwner(){
@@ -411,7 +433,7 @@ function drawHome(){
   $('hMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===(s.mode||'auto')));
   const st=status(s),hs=$('hState');hs.className='hero2 '+(st.open?'':st.cls==='w'?'w':'c');
   hs.innerHTML=`<span class="big"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4">${st.open?'<path d="M5 12l5 5 9-10"/>':'<path d="M6 6l12 12M18 6L6 18"/>'}</svg></span>
-    <span><b>${esc(st.label||'حدد الدوام')}</b><span>هيج تطلع صرافتك للسواق هسه${hoursTxt(s)&&hoursTxt(s)!==st.label?' · '+esc(hoursTxt(s)):''}</span></span>`;
+    <span><b>${esc(st.label||'حدد الدوام')}</b><span>هيج تطلع صرافتك للزبائن هسه${hoursTxt(s)&&hoursTxt(s)!==st.label?' · '+esc(hoursTxt(s)):''}</span></span>`;
   $('hSvc').innerHTML=svcs(s).length?svcs(s).map(x=>`<div class="dep"${cst(x.color)}><span>${esc(x.name)}</span>${feeTxt(x)?`<b>${esc(feeTxt(x))}</b>`:''}</div>`).join(''):'<p class="hint" style="grid-column:1/-1">ما ضفت خدمات بعد. اضغط «تعديل البيانات».</p>';
 }
 $('hMode').onclick=async e=>{const b=e.target.closest('button');const s=myShop;if(!b||!s||b.dataset.m===(s.mode||'auto'))return;
@@ -448,7 +470,7 @@ $('sSvcList').onclick=e=>{const t=e.target;if(t.dataset.se!=null)openSvcForm(+t.
 let weekDraft={};
 function fillForm(s){
   const p=edit?{}:(ls.get('pendingShop',null)||{});
-  $('sName').value=s?.name||p.name||'';$('sPhone').value=s?.phone||p.phone||'';
+  $('sName').value=s?.name||p.name||'';$('sPhone').value=s?.phone||p.phone||'';$('sNear').value=s?.near||'';
   $('sOpen').value=s?.open||'09:00';$('sClose').value=s?.close||'22:00';weekDraft=JSON.parse(JSON.stringify(s?.week||{}));weekEditor($('sWeek'),weekDraft,()=>({open:$('sOpen').value,close:$('sClose').value}));$('sWeekBox').open=hasWeek({week:weekDraft});
   svcDraft=s?svcs(s).map(x=>({...x})):[];svcEdit=-1;$('svForm').hidden=true;drawSvcList();$('delShop').hidden=!s;
 }
@@ -460,7 +482,7 @@ $('oStep2').addEventListener('submit',async e=>{
   if(svcEdit!==-1)$('svOk').click();
   const id=edit?edit.id:(myShop?myShop._id:uid);
   const d={...(T||{mode:'auto',createdAt:Date.now()}),cat:CAT,ownerId:edit?(T?.ownerId||uid):uid,...(edit&&!T?{approved:true,byAdmin:true}:{}),
-    name:$('sName').value.trim().slice(0,79),phone:normPhone($('sPhone').value),
+    name:$('sName').value.trim().slice(0,79),phone:normPhone($('sPhone').value),near:$('sNear').value.trim().slice(0,80),
     open:$('sOpen').value||'',close:$('sClose').value||'',week:cleanWeek(weekDraft),
     svc:svcDraft.map(x=>({name:x.name,color:okColor(x.color),fee:x.fee??null})),services:svcDraft.map(x=>x.name),
     lat:+(+at.lat).toFixed(6),lng:+(+at.lng).toFixed(6),updated:Date.now()};
@@ -468,7 +490,7 @@ $('oStep2').addEventListener('submit',async e=>{
   $('sSave').disabled=true;
   try{await DB.set('shops',id,d);
     if(edit){toast('انحفظت الصرافة ✓');doneAdminEdit()}
-    else{myShop={...d,_id:id};ls.set('pendingShop',null);toast('انحفظت صرافتك ✓ هسه تطلع للسواق');step('home')}}
+    else{myShop={...d,_id:id};ls.set('pendingShop',null);toast('انحفظت صرافتك ✓ هسه تطلع للزبائن');step('home')}}
   catch(err){toast(errMsg(err))}
   $('sSave').disabled=false;
 });
@@ -495,7 +517,7 @@ function goTo(s){
   <label class="chk" style="justify-content:center"><input type="checkbox" id="navRem"> تذكّر اختياري وما تسألني مرة ثانية</label>`);
   $('mBody').querySelector('.navs').onclick=e=>{const a=e.target.closest('.navopt');if(!a)return;if($('navRem').checked)ls.set('nav',a.dataset.k);setTimeout(()=>$('modal').hidden=true,300)};
 }
-const F={OPEN:'مفتوح هسه',MINE:'شغلي'};
+const F={OPEN:'مفتوح هسه',MINE:'شغلي',FAV:'المفضلة ♥'};
 function enterGuest(){
   $('guest').hidden=false;setSheet('peek');firstList=true;{const f=['sarafa','bank','atm','fuel'].find(k=>cfg.tabs?.[k]!==false)||'sarafa';kind=f;setTimeout(()=>{setKind(f);applyCfg()},0)}
   $('gList').innerHTML=skels(3);
@@ -507,7 +529,7 @@ function enterGuest(){
 $('gSearch').addEventListener('input',()=>{search=$('gSearch').value.trim();renderGuest(true)});
 $('gSearch').addEventListener('focus',()=>setSheet('full'));
 $('gFilter').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.s||null;renderGuest(true)};
-function passFilter(s){if(!filter)return true;if(filter===F.OPEN)return status(s).open===true;if(filter===F.MINE)return mineCount(s)>0;return svcNames(s).includes(filter)}
+function passFilter(s){if(!filter)return true;if(filter===F.FAV)return isFav('s:'+s._id);if(filter===F.OPEN)return status(s).open===true;if(filter===F.MINE)return mineCount(s)>0;return svcNames(s).includes(filter)}
 function listShops(){
   const q=nrm(search),o=origin(),mc=myComp().length;
   return shops.filter(s=>passFilter(s)&&(!q||nrm([s.name,...svcNames(s)].join(' ')).includes(q)))
@@ -525,7 +547,7 @@ function renderGuest(anim){
   }
   if(firstList&&shops.length){anim=true;firstList=false}
   if(anim){$('gList').classList.add('anim');clearTimeout(renderGuest.t);renderGuest.t=setTimeout(()=>$('gList').classList.remove('anim'),1400)}
-  const fl=[['','الكل'],[F.OPEN],...(myComp().length?[[F.MINE]]:[]),...allSvc().slice(0,20).map(x=>[x.name,null,x.color])];
+  const fl=[['','الكل'],...(favs().some(k=>k.startsWith('s:'))?[[F.FAV]]:[]),[F.OPEN],...(myComp().length?[[F.MINE]]:[]),...allSvc().slice(0,20).map(x=>[x.name,null,x.color])];
   $('gFilter').innerHTML=fl.map(([v,t,c])=>`<button class="chip ${(filter||'')===v?'on':''}" data-s="${esc(v)}"${c?cst(c):''}>${esc(t||v)}</button>`).join('');
   const mcs=myComp();$('gBestSub').textContent=mcs.length?mcs.join(' · '):'اختار شنو تشتغل أول';$('gBestChg').hidden=!mcs.length;
   const list=listShops();renderCards(list.map(s=>({...s,k:null,st:status(s).label})));
@@ -591,30 +613,41 @@ function drawDetail(){
   const s=shops.find(x=>x._id===openId);if(!s)return;
   const km=dist(origin(),[+s.lng,+s.lat]);document.documentElement.style.setProperty('--kc',KC.sarafa);
   $('dBody').innerHTML=`<div class="dhead"><span class="ico">${ic('sarafa',28)}</span><div><h3>${esc(s.name)}</h3><div class="meta" style="margin:2px 0 0">${stBadge(s).replace('margin-inline-start:6px','')}${hoursTxt(s)&&hoursTxt(s)!==status(s).label?`<span>${ic('clock',14)} ${esc(hoursTxt(s))}</span>`:''}</div></div></div>
+  ${s.near?`<div class="nearl">${ic('gmap',16)}<span>${esc(s.near)}</span></div>`:''}
   ${bigNums(km)}
   ${weekHTML(s)?`<div class="lbl">الدوام</div>${weekHTML(s)}`:''}
   ${svcs(s).length?`<div class="lbl">الخدمات</div><div class="deps">${svcs(s).map(x=>`<div class="dep"${cst(x.color)}><span>${esc(x.name)}</span>${feeTxt(x)?`<b>${esc(feeTxt(x))}</b>`:''}</div>`).join('')}</div>`:''}
   <div class="acts ${s.phone?'two':'one'}"><button class="p" id="dGo">${ic('nav',22,2.4)}وديني</button>${s.phone?`<a href="tel:${esc(s.phone)}">${ic('phone',20)}اتصال</a>`:''}</div>
-  ${s.phone?`<p class="hint" style="text-align:center;margin:4px 0 0" dir="ltr">${esc(s.phone)}</p>`:''}`;
-  $('dBody').querySelectorAll('[data-to]').forEach(countUp);
+  ${s.phone?`<p class="hint" style="text-align:center;margin:4px 0 0" dir="ltr">${esc(s.phone)}</p>`:''}
+  ${minorHTML('s:'+s._id)}`;
+  $('dBody').querySelectorAll('[data-to]').forEach(countUp);bindMinor({t:'shop',id:s._id,key:'s:'+s._id,name:s.name,k:'sarafa',lat:+s.lat,lng:+s.lng});
 }
 
 // ===================== الإعدادات =====================
 $('setBtn').onclick=openSettings;$('barTitle').onclick=()=>{if(mode==='guest')openSettings()};
 $('stClose').onclick=()=>{$('settings').hidden=true;if(mode==='guest'&&!openId)$('guest').hidden=false};
-function openSettings(){if(openId)closeDetail();$('guest').hidden=true;$('settings').hidden=false;$('settings').scrollTop=0;
+let meProf=null;
+async function loadMe(){const u=Auth.uid();meProf=u?await DB.get('users',u).catch(()=>null):null;if(meProf?.favs){const m=[...new Set([...favs(),...meProf.favs])];ls.set('favs',m);if(m.length!==meProf.favs.length)DB.update('users',u,{favs:m}).catch(()=>{})}if(!$('settings').hidden)drawAcct()}
+function drawAcct(){const u=Auth.uid(),b=$('stAcct');
+  b.innerHTML=u?`<span class="av">${esc((meProf?.name||'؟').trim().charAt(0))}</span><div><b>${esc(meProf?.name||'حسابي')}</b><small dir="ltr">${esc(meProf?.phone||(DEMO?u:''))}</small></div><button class="btn ghost sm" id="stOut">تسجيل خروج</button>`
+    :`<span class="av g">${ic('nav',18)}</span><div><b>داخل كزائر</b><small>سوّ حساب حتى تنحفظ إعداداتك</small></div><button class="btn sm" id="stSign">سوّ حساب</button>`;
+  if($('stOut'))$('stOut').onclick=async()=>{await Auth.signOut();meProf=null;ls.set('asGuest',false);toast('تم تسجيل الخروج');setMode(null)};
+  if($('stSign'))$('stSign').onclick=()=>{setMode(null);openAuth('customer')}}
+function openSettings(){drawAcct();if(openId)closeDetail();$('guest').hidden=true;$('settings').hidden=false;$('settings').scrollTop=0;
   $('stCity').innerHTML=CITIES.map(c=>`<option ${c[0]===ls.get('city','بغداد')?'selected':''}>${c[0]}</option>`).join('');drawSettings()}
 function drawSettings(){
   const mc=myComp();
   $('stComp').innerHTML=[...new Set([...allSvc().slice(0,20).map(x=>x.name),...mc])].map(n=>`<button class="chip ${mc.includes(n)?'on':''}" data-c="${esc(n)}"${cst(svcColor(n)||'#475569')}>${esc(n)}</button>`).join('')||'<p class="hint">ماكو خدمات بعد</p>';
   $('stNav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===ls.get('nav','ask')));
-  $('stNight').checked=night;$('stBig').checked=big;
+  $('stTheme').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===themeMode));$('stBig').checked=big;
 }
 $('stComp').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const m=myComp(),i=m.indexOf(b.dataset.c);i>=0?m.splice(i,1):m.push(b.dataset.c);ls.set('myComp',m);drawSettings();renderGuest()};
 $('stCompAdd').onclick=()=>{const v=$('stCompIn').value.trim().slice(0,30);if(!v)return;const m=myComp();if(!m.includes(v))m.push(v);ls.set('myComp',m);$('stCompIn').value='';drawSettings();renderGuest()};
 $('stCity').onchange=()=>{const c=CITIES.find(x=>x[0]===$('stCity').value);if(!c)return;ls.set('city',c[0]);$('barTitle').textContent=c[0];map.flyTo({center:[c[2],c[1]],zoom:13,pitch:P3()});setTimeout(renderGuest,1500)};
 $('stNav').onclick=e=>{const b=e.target.closest('button');if(!b)return;ls.set('nav',b.dataset.v);drawSettings()};
-$('stNight').onchange=()=>{night=$('stNight').checked;ls.set('night',night);document.body.classList.toggle('night',night);map.setStyle(STYLE.day,{diff:false})};
+function applyTheme(){const n=calcNight();if(n===night)return;night=n;document.body.classList.toggle('night',night);map.setStyle(STYLE.day,{diff:false})}
+$('stTheme').onclick=e=>{const b=e.target.closest('button');if(!b)return;themeMode=b.dataset.v;ls.set('nightMode',themeMode);$('stTheme').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));applyTheme()};
+setInterval(()=>{if(themeMode==='auto')applyTheme()},5*60000);
 $('stBig').onchange=()=>{big=$('stBig').checked;ls.set('big',big);document.body.classList.toggle('big',big)};
 $('stAbout').onclick=()=>openAbout(false);
 
@@ -653,9 +686,9 @@ $('adBody').addEventListener('click',async e=>{const t=e.target,a=t.dataset.a,id
   try{const s=adShops.find(x=>x._id===id);
     if(a==='edit')return startAdminEdit(s);
     if(a==='code'){const k=newCode();await DB.set('claims',k,{shopId:id,phone:s.phone||'',at:Date.now(),by:Auth.uid()});
-      const txt=`كود صرافتك بتطبيق «وين الصرافة»: ${k}\nافتح التطبيق > عندي صرافة > «نسيت كلمة السر؟ عندي كود من الإدارة»، واكتب رقمك والكود وكلمة سر جديدة.`;
+      const txt=`كود صرافتك بتطبيق «وين الصرافة»: ${k}\nافتح التطبيق > صاحب محل > «نسيت كلمة السر؟ عندي كود من الإدارة»، واكتب رقمك والكود وكلمة سر جديدة.`;
       const wa=s.phone?'https://wa.me/'+normPhone(s.phone).replace(/^0/,'964')+'?text='+encodeURIComponent(txt):'https://wa.me/?text='+encodeURIComponent(txt);
-      return modal(`<h3>كود لـ ${esc(s.name)}</h3><div class="code">${k}</div><p class="hint">ينفع مرة وحدة. صاحب الصرافة يكتبه ويا رقمه${s.phone?' ('+esc(s.phone)+')':''} وكلمة سر جديدة، وتصير الصرافة بحسابه. ينفع لتصفير كلمة السر، أو لتسليم صرافة أنت ضفتها.</p><a class="btn" target="_blank" rel="noopener" href="${esc(wa)}">إرسال بالواتساب</a>`)}
+      return modal(`<h3>كود لـ ${esc(s.name)}</h3><div class="code">${k}</div><p class="hint">ينفع مرة وحدة. صاحب المحل يكتبه ويا رقمه${s.phone?' ('+esc(s.phone)+')':''} وكلمة سر جديدة، وتصير الصرافة بحسابه. ينفع لتصفير كلمة السر، أو لتسليم صرافة أنت ضفتها.</p><a class="btn" target="_blank" rel="noopener" href="${esc(wa)}">إرسال بالواتساب</a>`)}
     if(a==='approved')await DB.update('shops',id,{approved:!(s.approved===true)});
     if(a==='hidden')await DB.update('shops',id,{hidden:!s.hidden});
     if(a==='del'){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='متأكد؟';return}await DB.del('shops',id)}
@@ -678,7 +711,10 @@ const ICONS={
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',road:'<path d="M8 3 5 21M16 3l3 18M12 5v2M12 11v2M12 17v2"/>',
   gmap:'<path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 5 6.5 12.5 6.5 12.5s6.5-7.5 6.5-12.5A6.5 6.5 0 0 0 12 2.5z"/><circle cx="12" cy="9" r="2.4"/>',
   waze:'<path d="M12 4c4.7 0 8.5 3.2 8.5 7.3S16.7 18.6 12 18.6c-1.2 0-2.3-.2-3.3-.6L5 19.5l1-3.2A6.9 6.9 0 0 1 3.5 11.3C3.5 7.2 7.3 4 12 4z"/><circle cx="9.3" cy="10" r=".9"/><circle cx="14.7" cy="10" r=".9"/><path d="M9.5 13.2c1.4 1.2 3.6 1.2 5 0"/>',
-  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'
+  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
@@ -747,7 +783,20 @@ $('cards').addEventListener('click',e=>{const g=e.target.closest('[data-go]');co
 // ---- المكان المختار: فقاعة باسمه ودبوس كبير، والباقي يخفت
 let bubble=null,selKey=null;
 const placeKey=x=>(x.k||'s')+'|'+(+x.lat).toFixed(5)+'|'+(+x.lng).toFixed(5);
-function selectPlace(x,soft){
+
+// ---- خط متحرك من مكانك للمكان المختار، وحلقة على الأرض
+let selPt=null;
+const DASH=[[0,4,3],[0.5,4,2.5],[1,4,2],[1.5,4,1.5],[2,4,1],[2.5,4,0.5],[3,4,0],[0,0.5,3,3.5],[0,1,3,3],[0,1.5,3,2.5],[0,2,3,2],[0,2.5,3,1.5],[0,3,3,1],[0,3.5,3,0.5]];
+function setRoute(x){selPt=x;const r=map.getSource('route'),g=map.getSource('selg');if(!r||!g)return;
+  const col=KC[x?.k||'sarafa']||KC.sarafa;
+  if(!x){r.setData({type:'FeatureCollection',features:[]});g.setData({type:'FeatureCollection',features:[]});return}
+  for(const l of['route','route-glow'])map.setPaintProperty(l,'line-color',col);map.setPaintProperty('selg','circle-color',col);map.setPaintProperty('selg','circle-stroke-color',col);
+  g.setData({type:'Feature',properties:{},geometry:{type:'Point',coordinates:[+x.lng,+x.lat]}});
+  r.setData(meLL&&dist(meLL,[+x.lng,+x.lat])<40?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[meLL,[+x.lng,+x.lat]]}}:{type:'FeatureCollection',features:[]})}
+(function anim(){const t=performance.now();if(selPt&&map.getLayer('route')){try{map.setPaintProperty('route','line-dasharray',DASH[Math.floor(t/70)%DASH.length]);
+  const k=(t%1600)/1600;map.setPaintProperty('selg','circle-radius',14+k*26);map.setPaintProperty('selg','circle-opacity',0.28*(1-k));map.setPaintProperty('selg','circle-stroke-opacity',0.7*(1-k))}catch(e){}}
+  setTimeout(()=>requestAnimationFrame(anim),70)})();
+function selectPlace(x,soft){setRoute(x||null);
   bubble?.remove();bubble=null;selKey=x?placeKey(x):null;
   if(!x){$('map').classList.remove('has-sel');dimPois();return}
   const el=document.createElement('div');el.className='bubble';el.style.setProperty('--kc',KC[x.k||'sarafa']);
@@ -769,7 +818,7 @@ function pinImage(color,glyph){
     g.stroke(p)}
   g.restore();return{width:W,height:Hh,data:g.getImageData(0,0,W,Hh).data};
 }
-function addPinImages(){for(const k of['bank','atm','fuel']){const id='pin-'+k;if(!map.hasImage(id))map.addImage(id,pinImage(KC[k],KI[k]),{pixelRatio:2})}}
+function addPinImages(){for(const k of['bank','atm','fuel','sarafa']){if(!map.hasImage('pin-'+k))map.addImage('pin-'+k,badgeImage(KC[k],KI[k]),{pixelRatio:2});if(!map.hasImage('st-'+k))map.addImage('st-'+k,stackImage(KC[k]),{pixelRatio:2})}}
 
 // ---- ألوان الخريطة النهارية: أهدأ، حتى الدبابيس هي اللي تبين
 const DC={bg:'#eef0eb',land:'#eef0eb',res:'#e8eae4',park:'#d6e9cf',water:'#b6d6ea',bld:'#e1ddd5',casing:'#d2d5cd',motor:'#ffffff',trunk:'#ffffff',sec:'#ffffff',minor:'#ffffff',path:'#e2e5de',rail:'#cdd1ca',bound:'#b7bbb4',text:'#46524c',waterText:'#4a7d9c',halo:'#ffffff'};
@@ -784,6 +833,40 @@ function dayify(){
     else if(t==='line'){const c=/waterway/.test(id)?DC.water:/park/.test(id)?DC.park:/casing/.test(id)?DC.casing:/boundary/.test(id)?DC.bound:/rail|hatching/.test(id)?DC.rail
       :/motorway|trunk|primary|secondary|tertiary|minor|street|link|service/.test(id)?'#ffffff':/path|pedestrian/.test(id)?DC.path:DC.sec;set('line-color',c)}
     else if(t==='symbol'){set('text-color',/water/.test(id)?DC.waterText:DC.text);set('text-halo-color',DC.halo);set('text-halo-width',1.4)}}
+}
+
+// ---- شكل الأماكن على الخريطة: شارة مربعة مدوّرة 3D (تدرج، لمعة، ظل على الأرض) بدل النقاط
+const mix=(c,t,a)=>{const h=x=>parseInt(x,16),r=[1,3,5].map(i=>h(c.slice(i,i+2))),q=[1,3,5].map(i=>h(t.slice(i,i+2)));return'#'+r.map((v,i)=>Math.round(v+(q[i]-v)*a).toString(16).padStart(2,'0')).join('')};
+function drawGlyph(g,glyph,x,y,size,col,lw){g.save();g.translate(x,y);g.scale(size/24,size/24);g.strokeStyle=col;g.lineWidth=lw;g.lineCap='round';g.lineJoin='round';
+  for(const m of (ICONS[glyph]||'').matchAll(/<(path|circle|rect)([^>]*)\/>/g)){const a=Object.fromEntries([...m[2].matchAll(/(\w+)="([^"]*)"/g)].map(z=>[z[1],z[2]]));
+    let p;if(m[1]==='path')p=new Path2D(a.d);else if(m[1]==='circle'){p=new Path2D();p.arc(+a.cx,+a.cy,+a.r,0,Math.PI*2)}else{p=new Path2D();p.roundRect?p.roundRect(+a.x,+a.y,+a.width,+a.height,+(a.rx||0)):p.rect(+a.x,+a.y,+a.width,+a.height)}
+    g.stroke(p)}g.restore()}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function badgeImage(color,glyph,o={}){
+  const R=2,W=56*R,Hh=70*R,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d');
+  if(o.gray)color='#8a9690';const ring=o.ring||'#ffffff',B=40*R,bx=(W-B)/2,by=4*R,cx=W/2,tip=Hh-8*R;
+  // ظل على الأرض
+  const sg=g.createRadialGradient(cx,tip+1*R,1,cx,tip+1*R,13*R);sg.addColorStop(0,'rgba(0,0,0,.35)');sg.addColorStop(1,'rgba(0,0,0,0)');
+  g.save();g.scale(1,.38);g.fillStyle=sg;g.beginPath();g.arc(cx,(tip+1*R)/.38,13*R,0,Math.PI*2);g.fill();g.restore();
+  // الساق
+  g.fillStyle=ring;g.beginPath();g.moveTo(cx-8*R,by+B-6*R);g.lineTo(cx+8*R,by+B-6*R);g.lineTo(cx,tip);g.closePath();g.fill();
+  g.fillStyle=mix(color,'#000000',.25);g.beginPath();g.moveTo(cx-4.5*R,by+B-2*R);g.lineTo(cx+4.5*R,by+B-2*R);g.lineTo(cx,tip-4*R);g.closePath();g.fill();
+  // الشارة: إطار + تدرج + لمعة
+  g.save();g.shadowColor='rgba(0,0,0,.32)';g.shadowBlur=7*R;g.shadowOffsetY=3*R;rr(g,bx,by,B,B,14*R);g.fillStyle=ring;g.fill();g.restore();
+  const gr=g.createLinearGradient(0,by,0,by+B);gr.addColorStop(0,mix(color,'#ffffff',.28));gr.addColorStop(.55,color);gr.addColorStop(1,mix(color,'#000000',.28));
+  rr(g,bx+3*R,by+3*R,B-6*R,B-6*R,11*R);g.fillStyle=gr;g.fill();
+  g.save();rr(g,bx+3*R,by+3*R,B-6*R,B-6*R,11*R);g.clip();const gl=g.createLinearGradient(0,by,0,by+B*.55);gl.addColorStop(0,'rgba(255,255,255,.38)');gl.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gl;g.beginPath();g.ellipse(cx,by+3*R,B*.55,B*.34,0,0,Math.PI*2);g.fill();g.restore();
+  drawGlyph(g,glyph,cx-11*R,by+B/2-11*R,22*R,'#ffffff',2.3);
+  return{width:W,height:Hh,data:g.getImageData(0,0,W,Hh).data};
+}
+// تجمّع الأماكن لما تبعّد: كومة شارات بلون النوع، والرقم فوقها
+function stackImage(color){
+  const R=2,W=58*R,c=document.createElement('canvas');c.width=W;c.height=W;const g=c.getContext('2d'),B=38*R,x=(W-B)/2,y=(W-B)/2;
+  const card=(dx,dy,rot,a)=>{g.save();g.translate(W/2+dx,W/2+dy);g.rotate(rot);g.shadowColor='rgba(0,0,0,.25)';g.shadowBlur=6*R;g.shadowOffsetY=2*R;rr(g,-B/2,-B/2,B,B,13*R);g.fillStyle='#fff';g.fill();g.shadowColor='transparent';
+    const gr=g.createLinearGradient(0,-B/2,0,B/2);gr.addColorStop(0,mix(color,'#ffffff',.25+a));gr.addColorStop(1,mix(color,'#000000',.22-a/2));rr(g,-B/2+3*R,-B/2+3*R,B-6*R,B-6*R,10*R);g.fillStyle=gr;g.fill();g.restore()};
+  card(-5*R,4*R,-.22,.35);card(5*R,3*R,.2,.2);card(0,-1*R,0,0);
+  return{width:W,height:W,data:g.getImageData(0,0,W,W).data};
 }
 
 // ---- موقعك: سهم يدور حسب اتجاهك
@@ -819,6 +902,31 @@ CapApp?.addListener('backButton',()=>{
   CapApp.exitApp();
 });
 
+// ===================== المفضلة، البلاغات، المشاركة =====================
+const favs=()=>ls.get('favs',[]);const isFav=k=>favs().includes(k);
+async function setFavs(a){ls.set('favs',a);const u=Auth.uid();if(u&&meProf)await DB.update('users',u,{favs:a}).catch(()=>{})}
+const minorHTML=key=>`<div class="minor"><button id="dFav" class="${isFav(key)?'on':''}">${ic('heart',18)}<span>${isFav(key)?'بالمفضلة':'مفضلة'}</span></button><button id="dShare">${ic('share',18)}<span>مشاركة</span></button><button id="dRep">${ic('flag',18)}<span>بلّغ عن مشكلة</span></button></div>`;
+const REASONS=['مسكّر نهائيًا','المكان على الخريطة غلط','المعلومات أو الرقم غلط','مكرر','شي ثاني'];
+function bindMinor(x){
+  $('dFav').onclick=async()=>{const a=favs(),on=a.includes(x.key);await setFavs(on?a.filter(k=>k!==x.key):[...a,x.key]);const b=$('dFav');b.classList.toggle('on',!on);b.querySelector('span').textContent=on?'مفضلة':'بالمفضلة';
+    if(!on){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}toast(on?'انشال من المفضلة':'انضاف للمفضلة ♥');tick();if(x.t==='shop')renderGuest()};
+  $('dShare').onclick=()=>{const txt=`${x.name} (${({sarafa:'صرافة',bank:'مصرف',atm:'ATM',fuel:'محطة وقود'})[x.k]||''})\nhttps://maps.google.com/?q=${x.lat},${x.lng}\nمن تطبيق «وين الصرافة»`;
+    if(navigator.share)navigator.share({text:txt}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')};
+  $('dRep').onclick=()=>{modal(`<h3>شنو المشكلة؟</h3><p class="hint">${esc(x.name)}</p><div class="reasons">${REASONS.map((r,i)=>`<button class="chip" data-r="${i}">${r}</button>`).join('')}</div>
+    <textarea class="f" id="repNote" maxlength="200" placeholder="تفاصيل (اختياري)" style="height:70px;padding-top:10px"></textarea><button class="btn" id="repGo" disabled>إرسال البلاغ</button>`);
+    let r=null;$('mBody').querySelector('.reasons').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;r=REASONS[+b.dataset.r];$('mBody').querySelectorAll('.reasons .chip').forEach(c=>c.classList.toggle('on',c===b));$('repGo').disabled=false};
+    $('repGo').onclick=async()=>{$('repGo').disabled=true;try{const uid=await Auth.anon();await DB.add('reports',{t:x.t,id:x.id||'',key:x.key,name:String(x.name||'').slice(0,80),k:x.k,lat:x.lat,lng:x.lng,reason:r,note:$('repNote').value.trim().slice(0,200),uid,at:Date.now()});
+      $('modal').hidden=true;toast('وصل البلاغ ✓ شكرًا، الإدارة راح تراجعه')}catch(e){toast(errMsg(e));$('repGo').disabled=false}}};
+}
+// ===================== بدون إنترنت =====================
+const netUp=()=>{$('offline').hidden=navigator.onLine!==false};addEventListener('online',()=>{netUp();toast('رجع الإنترنت ✓')});addEventListener('offline',netUp);netUp();
+// ===================== أول مرة يفتح التطبيق =====================
+(function onb(){if(ls.get('onbDone',false))return;const O=$('onb'),S=$('onbS'),D=[...$('onbD').children];O.hidden=false;let i=0;
+  const go=n=>{i=n;S.children[i].scrollIntoView({behavior:'smooth',inline:'center'});};
+  const done=()=>{ls.set('onbDone',true);O.classList.add('out');setTimeout(()=>O.hidden=true,500)};
+  S.addEventListener('scroll',()=>{const n=Math.round(Math.abs(S.scrollLeft)/S.clientWidth);if(n!==i){i=n}D.forEach((d,k)=>d.classList.toggle('on',k===i));[...S.children].forEach((c,k)=>c.classList.toggle('in',k===i));$('onbNext').textContent=i===2?'يلا نبدي':'التالي'},{passive:true});
+  S.children[0].classList.add('in');$('onbNext').onclick=()=>i>=2?done():go(i+1);$('onbSkip').onclick=done})();
+
 // ===================== إعدادات من لوحة التحكم =====================
 function applyCfg(){
   const on=k=>cfg.tabs?.[k]!==false;
@@ -838,7 +946,7 @@ $('goOwner').disabled=$('goGuest').disabled=true;
     DB.watch('config',{},rows=>{const c=rows.find(r=>r._id==='app');cfg={...CFG0,...(c||{})};cfg.tabs={...CFG0.tabs,...(c?.tabs||{})};delete cfg._id;applyCfg();if(mode==='guest')renderGuest()});
     DB.watch('hidePoi',{},rows=>{hiddenPoi=new Set(rows.map(r=>r.key||r._id));dedC.key='';if(mode==='guest')refreshPois()});
     DB.watch('places',{},r=>{allPlaces=r;filterPlaces()});
-    $('goOwner').disabled=$('goGuest').disabled=false;
+    $('goOwner').disabled=$('goGuest').disabled=false;loadMe();
     DB.query('shops',{}).then(r=>{const v=r.filter(visible),o=v.filter(s=>status(s).open===true).length;
       if(v.length)$('miniStats').innerHTML=`<div><b>${v.length}</b>صرافة مسجلة</div><div><b>${o}</b>مفتوحة هسه</div>`}).catch(()=>{});
   }catch(e){toast('ما قدرنا نتصل بالسيرفر، تأكد من الإنترنت وافتح التطبيق مرة ثانية')}

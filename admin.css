@@ -212,3 +212,9 @@ body.moving .drawer,body.moving .panel{opacity:.35;pointer-events:none;transitio
 .wseg button{height:28px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:700;color:var(--mut);transition:all .2s}
 .wseg button.on{background:var(--g);color:#fff}.wd.off .wseg button.on{background:var(--bad)}
 .wd .hours{display:flex;align-items:center;gap:8px;margin-top:7px}.wd .hours span{color:var(--mut);font-weight:700}.wd .hours .f{height:38px}
+.kpi.b b{color:#1d4ed8}body.night .kpi.b b{color:#8fb4ff}
+.urow{cursor:default}.urow:hover{transform:none}
+.uav{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--okbg);color:var(--ok);font-weight:800;flex:none}
+.uav.o{background:var(--g2);color:var(--g)}
+.tabs button{font-size:11.5px}
+.qcard.rep{border-inline-start-color:var(--bad)}

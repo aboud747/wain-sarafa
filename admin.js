@@ -44,7 +44,7 @@ const DB={
     return this._q(c,o).onSnapshot(q=>cb(q.docs.map(d=>({...d.data(),_id:d.id}))),e=>console.warn(c,e))}
 };
 
-// ===================== حسابات أصحاب الصرافات =====================
+// ===================== حسابات أصحاب المحلات =====================
 const Auth={
   a:null,
   async init(){
@@ -155,7 +155,10 @@ const ICONS={
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',road:'<path d="M8 3 5 21M16 3l3 18M12 5v2M12 11v2M12 17v2"/>',
   gmap:'<path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 5 6.5 12.5 6.5 12.5s6.5-7.5 6.5-12.5A6.5 6.5 0 0 0 12 2.5z"/><circle cx="12" cy="9" r="2.4"/>',
   waze:'<path d="M12 4c4.7 0 8.5 3.2 8.5 7.3S16.7 18.6 12 18.6c-1.2 0-2.3-.2-3.3-.6L5 19.5l1-3.2A6.9 6.9 0 0 1 3.5 11.3C3.5 7.2 7.3 4 12 4z"/><circle cx="9.3" cy="10" r=".9"/><circle cx="14.7" cy="10" r=".9"/><path d="M9.5 13.2c1.4 1.2 3.6 1.2 5 0"/>',
-  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'
+  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  share:'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  flag:'<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
 };
 const ic=(n,sz=22,sw=2.1)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 function fillIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{if(!el.firstChild)el.innerHTML=ic(el.dataset.ic,+el.dataset.sz||22)})}
@@ -173,6 +176,40 @@ function dayify(){
     else if(t==='symbol'){set('text-color',/water/.test(id)?DC.waterText:DC.text);set('text-halo-color',DC.halo);set('text-halo-width',1.4)}}
 }
 
+// ---- شكل الأماكن على الخريطة: شارة مربعة مدوّرة 3D (تدرج، لمعة، ظل على الأرض) بدل النقاط
+const mix=(c,t,a)=>{const h=x=>parseInt(x,16),r=[1,3,5].map(i=>h(c.slice(i,i+2))),q=[1,3,5].map(i=>h(t.slice(i,i+2)));return'#'+r.map((v,i)=>Math.round(v+(q[i]-v)*a).toString(16).padStart(2,'0')).join('')};
+function drawGlyph(g,glyph,x,y,size,col,lw){g.save();g.translate(x,y);g.scale(size/24,size/24);g.strokeStyle=col;g.lineWidth=lw;g.lineCap='round';g.lineJoin='round';
+  for(const m of (ICONS[glyph]||'').matchAll(/<(path|circle|rect)([^>]*)\/>/g)){const a=Object.fromEntries([...m[2].matchAll(/(\w+)="([^"]*)"/g)].map(z=>[z[1],z[2]]));
+    let p;if(m[1]==='path')p=new Path2D(a.d);else if(m[1]==='circle'){p=new Path2D();p.arc(+a.cx,+a.cy,+a.r,0,Math.PI*2)}else{p=new Path2D();p.roundRect?p.roundRect(+a.x,+a.y,+a.width,+a.height,+(a.rx||0)):p.rect(+a.x,+a.y,+a.width,+a.height)}
+    g.stroke(p)}g.restore()}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function badgeImage(color,glyph,o={}){
+  const R=2,W=56*R,Hh=70*R,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d');
+  if(o.gray)color='#8a9690';const ring=o.ring||'#ffffff',B=40*R,bx=(W-B)/2,by=4*R,cx=W/2,tip=Hh-8*R;
+  // ظل على الأرض
+  const sg=g.createRadialGradient(cx,tip+1*R,1,cx,tip+1*R,13*R);sg.addColorStop(0,'rgba(0,0,0,.35)');sg.addColorStop(1,'rgba(0,0,0,0)');
+  g.save();g.scale(1,.38);g.fillStyle=sg;g.beginPath();g.arc(cx,(tip+1*R)/.38,13*R,0,Math.PI*2);g.fill();g.restore();
+  // الساق
+  g.fillStyle=ring;g.beginPath();g.moveTo(cx-8*R,by+B-6*R);g.lineTo(cx+8*R,by+B-6*R);g.lineTo(cx,tip);g.closePath();g.fill();
+  g.fillStyle=mix(color,'#000000',.25);g.beginPath();g.moveTo(cx-4.5*R,by+B-2*R);g.lineTo(cx+4.5*R,by+B-2*R);g.lineTo(cx,tip-4*R);g.closePath();g.fill();
+  // الشارة: إطار + تدرج + لمعة
+  g.save();g.shadowColor='rgba(0,0,0,.32)';g.shadowBlur=7*R;g.shadowOffsetY=3*R;rr(g,bx,by,B,B,14*R);g.fillStyle=ring;g.fill();g.restore();
+  const gr=g.createLinearGradient(0,by,0,by+B);gr.addColorStop(0,mix(color,'#ffffff',.28));gr.addColorStop(.55,color);gr.addColorStop(1,mix(color,'#000000',.28));
+  rr(g,bx+3*R,by+3*R,B-6*R,B-6*R,11*R);g.fillStyle=gr;g.fill();
+  g.save();rr(g,bx+3*R,by+3*R,B-6*R,B-6*R,11*R);g.clip();const gl=g.createLinearGradient(0,by,0,by+B*.55);gl.addColorStop(0,'rgba(255,255,255,.38)');gl.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gl;g.beginPath();g.ellipse(cx,by+3*R,B*.55,B*.34,0,0,Math.PI*2);g.fill();g.restore();
+  drawGlyph(g,glyph,cx-11*R,by+B/2-11*R,22*R,'#ffffff',2.3);
+  return{width:W,height:Hh,data:g.getImageData(0,0,W,Hh).data};
+}
+// تجمّع الأماكن لما تبعّد: كومة شارات بلون النوع، والرقم فوقها
+function stackImage(color){
+  const R=2,W=58*R,c=document.createElement('canvas');c.width=W;c.height=W;const g=c.getContext('2d'),B=38*R,x=(W-B)/2,y=(W-B)/2;
+  const card=(dx,dy,rot,a)=>{g.save();g.translate(W/2+dx,W/2+dy);g.rotate(rot);g.shadowColor='rgba(0,0,0,.25)';g.shadowBlur=6*R;g.shadowOffsetY=2*R;rr(g,-B/2,-B/2,B,B,13*R);g.fillStyle='#fff';g.fill();g.shadowColor='transparent';
+    const gr=g.createLinearGradient(0,-B/2,0,B/2);gr.addColorStop(0,mix(color,'#ffffff',.25+a));gr.addColorStop(1,mix(color,'#000000',.22-a/2));rr(g,-B/2+3*R,-B/2+3*R,B-6*R,B-6*R,10*R);g.fillStyle=gr;g.fill();g.restore()};
+  card(-5*R,4*R,-.22,.35);card(5*R,3*R,.2,.2);card(0,-1*R,0,0);
+  return{width:W,height:W,data:g.getImageData(0,0,W,W).data};
+}
+
 
 // ===================== لوحة التحكم =====================
 Object.assign(ICONS,{
@@ -181,7 +218,8 @@ Object.assign(ICONS,{
   pin:'<path d="M12 21s-6.5-6.2-6.5-11.5a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>',
   eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   trash:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2"/>',
-  dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
+  dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'
 });
 fillIcons();
 const KC={sarafa:'#0f5c4a',bank:'#1d4ed8',atm:'#7c3aed',fuel:'#dc2626'};
@@ -195,7 +233,7 @@ const confirmBtn=(el,txt='متأكد؟')=>{if(el.dataset.sure==='1')return true;
 function modal(html){$('mbox').innerHTML=html+'<button class="btn ghost" id="mClose" style="margin-top:10px">سد</button>';$('modal').hidden=false;$('mClose').onclick=()=>$('modal').hidden=true}
 $('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true};
 
-let shops=[],places=[],hides=new Map(),base=[],me=null;
+let shops=[],places=[],hides=new Map(),base=[],me=null,users=[],reports=[];let userQ='',userF='all';
 let tab='home',sel=null,lay={sarafa:true,bank:true,atm:true,fuel:true,base:true};
 let night=ls.get('adNight',false),is3d=ls.get('ad3d',true);
 document.body.classList.toggle('night',night);
@@ -231,9 +269,10 @@ function baseGeo(){return{type:'FeatureCollection',features:lay.base?base.filter
 function redraw(){map.getSource('items')?.setData(itemGeo());map.getSource('base')?.setData(baseGeo())}
 map.on('style.load',()=>{
   if(night)nightify();else dayify();
-  for(const k in KC){map.addImage('pin-'+k,pinImage(KC[k],k),{pixelRatio:2});map.addImage('pin-'+k+'-p',pinImage(KC[k],k,PEND),{pixelRatio:2})}
+  for(const k in KC){map.addImage('pin-'+k,badgeImage(KC[k],k),{pixelRatio:2});map.addImage('pin-'+k+'-p',badgeImage(KC[k],k,{ring:PEND}),{pixelRatio:2});map.addImage('mini-'+k+'-h',badgeImage(KC[k],k,{gray:true}),{pixelRatio:2})}
+  map.addImage('st-base',stackImage(night?'#3d6664':'#5f7a72'),{pixelRatio:2});
   const ar=['coalesce',['get','name:ar'],['get','name'],['get','name_en']];
-  for(const l of map.getStyle().layers){if(l.type!=='symbol')continue;if(/^poi/.test(l.id)){map.setLayoutProperty(l.id,'visibility','none');continue}if(l.layout&&l.layout['text-field'])map.setLayoutProperty(l.id,'text-field',ar)}
+  for(const l of map.getStyle().layers){if(l.type!=='symbol')continue;if(/^poi/.test(l.id)){map.setLayoutProperty(l.id,'visibility','none');continue}if(l.layout&&l.layout['text-field']&&!/shield|ref/.test(l.id)&&!JSON.stringify(l.layout['text-field']).includes('ref'))map.setLayoutProperty(l.id,'text-field',ar)}
   const srcs=map.getStyle().sources,src=Object.keys(srcs).find(k=>srcs[k].type==='vector');
   const font=(map.getStyle().layers.find(l=>l.type==='symbol'&&Array.isArray(l.layout?.['text-font']))||{}).layout?.['text-font']||['Noto Sans Regular'];
   const halo=night?'#0d1a20':'#fff',col=['match',['get','k'],'atm',KC.atm,'fuel',KC.fuel,'bank',KC.bank,KC.sarafa];
@@ -243,17 +282,18 @@ map.on('style.load',()=>{
     else map.addLayer({id:'x-bld',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':bcol,'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15,bh],'fill-extrusion-base':bb,'fill-extrusion-opacity':0.9}})}
   // الخريطة الجاهزة (من OpenStreetMap): نقاط صغيرة، مجمّعة لما تبعّد
   map.addSource('base',{type:'geojson',data:baseGeo(),cluster:true,clusterRadius:60,clusterMaxZoom:12});
-  map.addLayer({id:'b-c',type:'circle',source:'base',filter:['has','point_count'],paint:{'circle-color':night?'#28444c':'#ffffff','circle-radius':['step',['get','point_count'],13,20,17,100,22],'circle-stroke-width':2,'circle-stroke-color':night?'#4b7d7a':'#9fb5ad','circle-opacity':0.95}});
-  map.addLayer({id:'b-n',type:'symbol',source:'base',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-font':font,'text-size':12},paint:{'text-color':night?'#d6e4df':'#2b3a35'}});
-  map.addLayer({id:'b-p',type:'circle',source:'base',filter:['!',['has','point_count']],paint:{'circle-color':['case',['==',['get','h'],1],'#9aa4a0',col],
-    'circle-radius':['interpolate',['linear'],['zoom'],10,3.5,15,7,17,9],'circle-stroke-width':2,'circle-stroke-color':halo,'circle-opacity':['case',['==',['get','h'],1],0.55,0.9]}});
-  map.addLayer({id:'b-t',type:'symbol',source:'base',minzoom:15,filter:['!',['has','point_count']],layout:{'text-field':['get','name'],'text-font':font,'text-size':11,'text-offset':[0,0.9],'text-anchor':'top','text-optional':true},paint:{'text-color':col,'text-halo-color':halo,'text-halo-width':1.4}});
+  map.addLayer({id:'b-c',type:'symbol',source:'base',filter:['has','point_count'],layout:{'icon-image':'st-base','icon-allow-overlap':true,'icon-size':['step',['get','point_count'],0.75,20,0.9,100,1.05],
+    'text-field':['get','point_count_abbreviated'],'text-font':font,'text-size':13,'text-allow-overlap':true},paint:{'text-color':'#fff'}});
+  map.addLayer({id:'b-p',type:'symbol',source:'base',filter:['!',['has','point_count']],layout:{'icon-image':['case',['==',['get','h'],1],['concat','mini-',['get','k'],'-h'],['concat','pin-',['get','k']]],
+    'icon-anchor':'bottom','icon-allow-overlap':true,'icon-size':['interpolate',['linear'],['zoom'],10,0.42,14,0.6,17,0.78]},paint:{'icon-opacity':['case',['==',['get','h'],1],0.55,0.92]}});
+  map.addLayer({id:'b-t',type:'symbol',source:'base',minzoom:15,filter:['!',['has','point_count']],layout:{'text-field':['get','name'],'text-font':font,'text-size':11,'text-offset':[0,0.3],'text-anchor':'top','text-optional':true},paint:{'text-color':col,'text-halo-color':halo,'text-halo-width':1.4}});
   // اللي أضافوه الناس: دبابيس، والمعلّق عليه حلقة برتقالية تنبض
   map.addSource('items',{type:'geojson',data:itemGeo()});
   map.addLayer({id:'i-h',type:'circle',source:'items',filter:['==',['get','st'],'pend'],paint:{'circle-color':PEND,'circle-opacity':0.25,'circle-radius':16,'circle-stroke-width':2,'circle-stroke-color':PEND,'circle-stroke-opacity':0.6,'circle-pitch-alignment':'map'}});
   map.addLayer({id:'i-p',type:'symbol',source:'items',layout:{'icon-image':['concat','pin-',['get','k'],['case',['==',['get','st'],'pend'],'-p','']],'icon-anchor':'bottom','icon-allow-overlap':true,
     'icon-size':['interpolate',['linear'],['zoom'],9,['case',['==',['get','sel'],1],1.1,0.6],14,['case',['==',['get','sel'],1],1.3,0.9],17,['case',['==',['get','sel'],1],1.4,1.05]],'symbol-sort-key':['case',['==',['get','sel'],1],0,1]},paint:{'icon-opacity':['case',['==',['get','st'],'hid'],0.4,1]}});
   map.addLayer({id:'i-t',type:'symbol',source:'items',minzoom:12.5,layout:{'text-field':['get','name'],'text-font':font,'text-size':12.5,'text-offset':[0,0.35],'text-anchor':'top','text-optional':true},paint:{'text-color':col,'text-halo-color':halo,'text-halo-width':1.6}});
+  try{map.setLight({anchor:'viewport',color:'#ffffff',intensity:night?0.25:0.38,position:[1.4,210,35]})}catch(e){}
   try{map.setSky({'sky-color':night?'#08131a':'#9fd0f0','horizon-color':night?'#16303b':'#e8f4fb','fog-color':night?'#0d1a20':'#f3f6f2','sky-horizon-blend':0.6,'horizon-fog-blend':0.6,'fog-ground-blend':0.4})}catch(e){}
 });
 // نبض الحلقة البرتقالية
@@ -274,7 +314,7 @@ $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.data
 let shopQ='',shopF='all',plK='all',plF='all';
 function draw(anim){
   const all=items(),pend=all.filter(x=>stOf(x)==='pend');
-  $('qBadge').hidden=!pend.length;$('qBadge').textContent=pend.length;
+  const qn=pend.length+reports.length;$('qBadge').hidden=!qn;$('qBadge').textContent=qn;
   const P=$('pbody'),keepScroll=P.scrollTop;let h='';
   if(tab==='home'){
     const ok=all.filter(x=>stOf(x)==='ok'),hid=all.filter(x=>stOf(x)==='hid');
@@ -287,6 +327,8 @@ function draw(anim){
       <button class="kpi" data-go="shops"><b>${shops.filter(s=>stOf(s)==='ok').length}</b><span>صرافة شغالة</span></button>
       <button class="kpi" data-go="places"><b>${places.length}</b><span>مكان أضافه الناس</span></button>
       <button class="kpi c" data-go="places"><b>${hid.length+hides.size}</b><span>مخفي من التطبيق</span></button>
+      <button class="kpi b" data-go="users"><b>${users.filter(u=>u.role==='customer').length}</b><span>زبون مسجّل</span></button>
+      <button class="kpi b" data-go="users"><b>${users.filter(u=>u.role==='owner').length}</b><span>صاحب محل مسجّل</span></button>
     </div>
     ${pend.length?`<button class="cta" data-go="queue"><span class="i">${ic('check',20)}</span><div><b>عندك ${pend.length} ${pend.length===1?'شي':'أشياء'} تنتظر موافقتك</b><small>ما تطلع للناس إلا توافق عليها</small></div><span class="i">${ic('chev',18)}</span></button>`:''}
     <h3>كل الأماكن بالتطبيق</h3><div class="bars">${Object.keys(KC).map(k=>`<div class="bar"><span>${kico(k,15)}${KNP[k]}</span><i><em style="width:${byK(k)/maxK*100}%;--c:${KC[k]}"></em></i><b>${byK(k).toLocaleString('en')}</b></div>`).join('')}</div>
@@ -299,7 +341,11 @@ function draw(anim){
       <div class="qtop">${kico(x.k,20)}<div class="qn"><b>${esc(x.name||'بدون اسم')}</b><small>${KN[x.k]} · ${esc(near(x))}${x.t?' · '+relT(x.t):''}</small></div></div>
       ${x.col==='shops'?`<div class="qinfo">${x.phone?`<span dir="ltr">${esc(x.phone)}</span>`:''}${svcNames(x).length?' · '+svcNames(x).map(esc).join('، '):''}${hoursTxt(x)?' · '+hoursTxt(x):''}</div>`:''}
       <div class="qbtn"><button class="btn sm" data-q="ok">${ic('check',16)} موافقة</button><button class="btn sm ghost" data-q="see">${ic('eye',16)} شوف</button><button class="btn sm ghost r" data-q="no">${ic('close',16)} رفض</button></div></div>`).join('')}</div>`
-      :`<div class="empty big"><span>${ic('check',40,1.8)}</span><b>ماكو شي ينتظر</b><p class="mut">كل شي موافق عليه. أي إضافة جديدة تطلع هنا.</p></div>`;
+      :(reports.length?'':`<div class="empty big"><span>${ic('check',40,1.8)}</span><b>ماكو شي ينتظر</b><p class="mut">كل شي موافق عليه. أي إضافة جديدة تطلع هنا.</p></div>`);
+    if(reports.length)h+=`<h3>بلاغات الزبائن (${reports.length})</h3><div class="list">${[...reports].sort((a,b)=>(b.at||0)-(a.at||0)).map(r=>`<div class="qcard rep" data-rid="${esc(r._id)}">
+      <div class="qtop">${kico(KC[r.k]?r.k:'fuel',20)}<div class="qn"><b>${esc(r.name||'بدون اسم')}</b><small>${KN[r.k]||''} · ${r.at?relT(r.at):''}</small></div><span class="st c">${esc(r.reason||'')}</span></div>
+      ${r.note?`<div class="qinfo">«${esc(r.note)}»</div>`:''}
+      <div class="qbtn"><button class="btn sm ghost" data-r="see">${ic('eye',16)} شوف</button><button class="btn sm ghost r" data-r="hide">${ic('trash',16)} إخفاء المكان</button><button class="btn sm ghost" data-r="ok">${ic('check',16)} تجاهل</button></div></div>`).join('')}</div>`;
   }
   if(tab==='shops'){
     const S=shops.map(s=>({...s,col:'shops',k:'sarafa',t:s.createdAt||0})).filter(s=>(shopF==='all'||stOf(s)===shopF)&&(!shopQ||nrm(s.name+' '+(s.phone||'')+' '+svcNames(s).join(' ')).includes(nrm(shopQ))));
@@ -317,13 +363,23 @@ function draw(anim){
     <h3>خفيتها من الخريطة الجاهزة (${hides.size})</h3><p class="mut sm">اضغط على أي نقطة صغيرة بالخريطة (من OpenStreetMap) حتى تخفيها من التطبيق، مثلاً محطة مسكّرة أو مكررة.</p>
     <div class="list">${[...hides.values()].map(hd=>`<div class="row" data-base="${esc(hd.key)}">${kico(hd.k||'fuel')}<div class="rn"><b>${esc(hd.name||'بدون اسم')}</b><small>${KN[hd.k]||''} · مخفية</small></div><button class="btn sm ghost" data-unhide="${esc(hd.key)}">إظهار</button></div>`).join('')||'<p class="empty">ماكو</p>'}</div>`;
   }
+  if(tab==='users'){
+    const cnt=u=>({sh:shops.filter(s=>s.ownerId===u._id).length,pl:places.filter(p=>p.uid===u._id).length});
+    const U=users.filter(u=>(userF==='all'||u.role===userF)&&(!userQ||nrm((u.name||'')+' '+(u.phone||'')).includes(nrm(userQ)))).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    h+=`<div class="ph"><div><h2>الزبائن والحسابات</h2><p class="mut">${users.length} حساب مسجّل. الزوار اللي يدخلون بدون حساب ما ينحسبون هنا.</p></div></div>
+    <input class="f" id="userQ" placeholder="ابحث بالاسم أو الرقم" value="${esc(userQ)}">
+    <div class="seg" id="userF">${[['all','الكل'],['customer','زبائن'],['owner','أصحاب محلات']].map(([v,t])=>`<button data-v="${v}" class="${userF===v?'on':''}">${t}</button>`).join('')}</div>
+    <div class="list">${U.map(u=>{const c=cnt(u),wa=u.phone?'https://wa.me/'+normPhone(u.phone).replace(/^0/,'964'):'';
+      return `<div class="row urow"><span class="uav ${u.role==='owner'?'o':''}">${esc((u.name||u.phone||'؟').trim().charAt(0))}</span><div class="rn"><b>${esc(u.name||'بدون اسم')}</b><small><span dir="ltr">${esc(u.phone||'')}</span>${u.createdAt?' · '+relT(u.createdAt):''}${c.sh?' · '+c.sh+' صرافة':''}${c.pl?' · أضاف '+c.pl+' مكان':''}</small></div>
+      <span class="st ${u.role==='owner'?'':'o'}">${u.role==='owner'?'صاحب محل':'زبون'}</span>${wa?`<a class="ib sm" target="_blank" rel="noopener" href="${esc(wa)}" title="واتساب">${ic('phone',15)}</a>`:''}</div>`}).join('')||'<p class="empty">ماكو حسابات بعد</p>'}</div>`;
+  }
   if(tab==='cfg'){
     const c=cfg,co={...(APP.CONTACT||{}),...(c.contact||{})};
     h+=`<h2>الإعدادات</h2><p class="mut">تتطبق على التطبيق عند الكل فورًا.</p>
     <div class="card"><label class="tg"><input type="checkbox" id="cAppr" ${c.requireApproval!==false?'checked':''}><span></span><div><b>الموافقة قبل النشر</b><small>الصرافات والأماكن الجديدة ما تطلع للناس إلا توافق عليها</small></div></label></div>
     <div class="card"><b>التبويبات بالتطبيق</b><small class="mut">طفّي أي قسم ما تريده يطلع</small>
       ${Object.keys(KC).map(k=>`<label class="tg"><input type="checkbox" data-tab="${k}" ${c.tabs?.[k]!==false?'checked':''}><span></span><div>${kico(k,15)} ${KNP[k]}</div></label>`).join('')}</div>
-    <div class="card"><b>إعلان بالتطبيق</b><small class="mut">رسالة تطلع للسواق فوق الخريطة. خليها فارغة حتى تختفي.</small>
+    <div class="card"><b>إعلان بالتطبيق</b><small class="mut">رسالة تطلع للزبائن فوق الخريطة. خليها فارغة حتى تختفي.</small>
       <textarea class="f" id="cNotice" maxlength="160" placeholder="مثلاً: صرافات جديدة بالمنصور 🎉">${esc(c.notice||'')}</textarea>
       <div class="colors" id="cNC">${[['g','#0f5c4a'],['b','#1d4ed8'],['o','#ea580c'],['r','#dc2626']].map(([v,col])=>`<button data-v="${v}" class="${(c.noticeColor||'g')===v?'on':''}" style="--c:${col}"></button>`).join('')}</div>
       <div class="nprev ${c.noticeColor||'g'}" id="cPrev" ${c.notice?'':'hidden'}>${esc(c.notice||'')}</div></div>
@@ -348,10 +404,18 @@ function bindPanel(){
     if(b.dataset.q==='see')return openItem(x.col,x._id,true);
     if(b.dataset.q==='ok'){c.classList.add('gone');await act(()=>DB.update(x.col,x._id,{approved:true,hidden:false}),'انوافق عليه ✓ هسه يطلع للناس')}
     if(b.dataset.q==='no'){if(!confirmBtn(b,'متأكد؟ ينحذف'))return;c.classList.add('gone');await act(()=>DB.del(x.col,x._id),'انرفض وانحذف')}}});
+  P.querySelectorAll('.qcard.rep').forEach(c=>c.onclick=async e=>{const b=e.target.closest('[data-r]');const r=reports.find(x=>x._id===c.dataset.rid);if(!r||!b)return;
+    const same=reports.filter(x=>x.key===r.key);
+    if(b.dataset.r==='see'){if(r.t==='shop')openItem('shops',r.id,true);else if(r.t==='place')openItem('places',r.id,true);else{const bb=base.find(x=>x.key===r.key);if(bb)openBase(r.key,true);else fly(r,17)}return}
+    if(b.dataset.r==='hide'){if(!confirmBtn(b,'متأكد؟'))return;c.classList.add('gone');await act(async()=>{if(r.t==='shop')await DB.update('shops',r.id,{hidden:true});else if(r.t==='place')await DB.update('places',r.id,{hidden:true});
+      else await DB.set('hidePoi',r.key,{key:r.key,k:r.k,name:r.name,lat:r.lat,lng:r.lng,at:Date.now()});for(const x of same)await DB.del('reports',x._id)},'انخفى المكان من التطبيق')}
+    if(b.dataset.r==='ok'){c.classList.add('gone');await act(async()=>{for(const x of same)await DB.del('reports',x._id)},'انمسح البلاغ')}});
   $('okAll')&&($('okAll').onclick=async()=>{if(!confirmBtn($('okAll'),'متأكد؟ اضغط مرة ثانية'))return;const pend=items().filter(x=>stOf(x)==='pend');
     await act(async()=>{for(const x of pend)await DB.update(x.col,x._id,{approved:true,hidden:false})},`انوافق على ${pend.length} ✓`)});
   if($('shopQ')){$('shopQ').oninput=()=>{shopQ=$('shopQ').value;const s=$('shopQ').selectionStart;draw();$('shopQ').focus();$('shopQ').setSelectionRange(s,s)};
     $('shopF').onclick=e=>{const b=e.target.closest('button');if(b){shopF=b.dataset.v;draw()}}}
+  if($('userQ')){$('userQ').oninput=()=>{userQ=$('userQ').value;const s=$('userQ').selectionStart;draw();$('userQ').focus();$('userQ').setSelectionRange(s,s)};
+    $('userF').onclick=e=>{const b=e.target.closest('button');if(b){userF=b.dataset.v;draw()}}}
   if($('plK')){$('plK').onclick=e=>{const b=e.target.closest('button');if(b){plK=b.dataset.v;draw()}};$('plF').onclick=e=>{const b=e.target.closest('button');if(b){plF=b.dataset.v;draw()}}}
   if($('cSave')){
     let nc=cfg.noticeColor||'g';
@@ -379,6 +443,7 @@ function drawDrawer(){
   <div class="dbody">
     <label>الاسم</label><input class="f" id="eName" maxlength="${isShop?79:60}" value="${esc(x.name||'')}">
     ${isShop?`<label>رقم الهاتف</label><input class="f" id="ePhone" dir="ltr" value="${esc(x.phone||'')}">
+    <label>أقرب علامة</label><input class="f" id="eNear" maxlength="80" placeholder="مثلاً: جنب جامع الرحمن" value="${esc(x.near||'')}">
     <label>الحالة</label><div class="seg" id="eMode">${[['auto','حسب الدوام'],['open','مفتوح'],['closed','مسكّر']].map(([v,t])=>`<button data-v="${v}" class="${(x.mode||'auto')===v?'on':''}">${t}</button>`).join('')}</div>
     <label>الدوام العادي</label><div class="two"><input class="f" type="time" id="eOpen" value="${esc(x.open||'09:00')}"><span>إلى</span><input class="f" type="time" id="eClose" value="${esc(x.close||'21:00')}"></div>
     <label>دوام كل يوم <small style="display:inline">(إذا يوم مختلف أو عطلة)</small></label><div id="eWeek" class="wedit"></div>
@@ -395,7 +460,7 @@ function drawDrawer(){
     <button class="btn sm ghost r" data-d="del">${ic('trash',16)} حذف</button></div>`}</div>`;
   D.classList.remove('anim');void D.offsetWidth;D.classList.add('anim');
   $('dX').onclick=closeDrawer;
-  const pull=()=>{x.name=$('eName').value;if(isShop){x.phone=$('ePhone').value;x.open=$('eOpen').value;x.close=$('eClose').value;
+  const pull=()=>{x.name=$('eName').value;if(isShop){x.phone=$('ePhone').value;x.near=$('eNear').value;x.open=$('eOpen').value;x.close=$('eClose').value;
     $('eSvc').querySelectorAll('.svr').forEach(r=>{const s=x.svc[+r.dataset.i];s.name=r.querySelector('[data-f=name]').value;s.color=r.querySelector('[data-f=color]').value;const f=r.querySelector('[data-f=fee]').value;s.fee=f===''?null:Math.max(0,+f)})}};
   if(isShop){x.week=x.week||{};weekEditor($('eWeek'),x.week,()=>({open:$('eOpen').value,close:$('eClose').value}));
     $('eMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;pull();x.mode=b.dataset.v;drawDrawer()};
@@ -405,7 +470,7 @@ function drawDrawer(){
   $('eMove').onclick=()=>{pull();startMove(x,'اسحب الدبوس للمكان الصحيح، وبعدين اضغط «تأكيد المكان»',ll=>{x.lat=+ll.lat.toFixed(6);x.lng=+ll.lng.toFixed(6);drawDrawer();toast('اضغط «حفظ» حتى ينحفظ المكان الجديد')})};
   $('eSave').onclick=async()=>{pull();const name=x.name.trim();if(!name)return toast('اكتب الاسم');
     let data;if(isShop){const svcClean=x.svc.filter(s=>s.name.trim()).map(s=>({name:s.name.trim().slice(0,30),color:okColor(s.color),fee:s.fee}));
-      data={name:name.slice(0,79),phone:normPhone(x.phone),mode:x.mode||'auto',open:x.open,close:x.close,week:cleanWeek(x.week||{}),svc:svcClean,lat:+x.lat,lng:+x.lng,updated:Date.now()}}
+      data={name:name.slice(0,79),phone:normPhone(x.phone),near:(x.near||'').trim().slice(0,80),mode:x.mode||'auto',open:x.open,close:x.close,week:cleanWeek(x.week||{}),svc:svcClean,lat:+x.lat,lng:+x.lng,updated:Date.now()}}
     else data={name:name.slice(0,60),cat:x.k,lat:+x.lat,lng:+x.lng};
     if(isNew){Object.assign(data,isShop?{cat:'sarafa',ownerId:me,createdAt:Date.now()}:{uid:me,at:Date.now()},{approved:true,byAdmin:true});
       await act(async()=>{const id=await DB.add(x.col,data);sel={col:x.col,id};draft={...draft,...data,_id:id};drawDrawer()},'انضاف ✓ وطلع بالتطبيق')}
@@ -416,9 +481,9 @@ function drawDrawer(){
     if(a==='hide')return act(()=>DB.update(x.col,x._id,{hidden:!x.hidden}),x.hidden?'رجع يطلع ✓':'انخفى من التطبيق');
     if(a==='del'){if(!confirmBtn(b,'متأكد؟ اضغط مرة ثانية'))return;await act(()=>DB.del(x.col,x._id),'انحذف');return closeDrawer()}
     if(a==='code'){const k=newCode();await act(()=>DB.set('claims',k,{shopId:x._id,phone:x.phone||'',at:Date.now(),by:me}),'انعمل الكود');
-      const txt=`كود صرافتك بتطبيق «وين الصرافة»: ${k}\nافتح التطبيق > عندي صرافة > «نسيت كلمة السر؟ عندي كود من الإدارة»، واكتب رقمك والكود وكلمة سر جديدة.`;
+      const txt=`كود صرافتك بتطبيق «وين الصرافة»: ${k}\nافتح التطبيق > صاحب محل > «نسيت كلمة السر؟ عندي كود من الإدارة»، واكتب رقمك والكود وكلمة سر جديدة.`;
       const wa='https://wa.me/'+(x.phone?normPhone(x.phone).replace(/^0/,'964'):'')+'?text='+encodeURIComponent(txt);
-      modal(`<h3>كود لـ ${esc(x.name)}</h3><div class="code">${k}</div><p class="mut">ينفع مرة وحدة. صاحب الصرافة يكتبه ويا رقمه وكلمة سر جديدة، وتصير الصرافة بحسابه. لتصفير كلمة السر أو تسليم صرافة أنت ضفتها.</p><a class="btn" target="_blank" rel="noopener" href="${esc(wa)}">إرسال بالواتساب</a>`)}
+      modal(`<h3>كود لـ ${esc(x.name)}</h3><div class="code">${k}</div><p class="mut">ينفع مرة وحدة. صاحب المحل يكتبه ويا رقمه وكلمة سر جديدة، وتصير الصرافة بحسابه. لتصفير كلمة السر أو تسليم صرافة أنت ضفتها.</p><a class="btn" target="_blank" rel="noopener" href="${esc(wa)}">إرسال بالواتساب</a>`)}
   });
 }
 // نقطة من الخريطة الجاهزة
@@ -478,6 +543,8 @@ function start(){if(started)return;started=true;me=Auth.uid();
   $('top').hidden=$('panel').hidden=false;$('who').textContent=DEMO?'نسخة تجريبية':'مدير · '+(me||'');
   DB.watch('shops',{},r=>{shops=r;refresh()});
   DB.watch('places',{},r=>{places=r;refresh()});
+  DB.watch('users',{},r=>{users=r;refresh()});
+  DB.watch('reports',{},r=>{reports=r;refresh()});
   DB.watch('hidePoi',{},r=>{hides=new Map(r.map(x=>[x.key||x._id,{...x,key:x.key||x._id}]));refresh()});
   DB.watch('config',{},r=>{const c=r.find(x=>x._id==='app');cfg={requireApproval:true,tabs:{},...(c||{})};delete cfg._id;if(tab!=='cfg')draw()});
   fetch('data/places-iraq.json').then(r=>r.json()).then(a=>{base=a.map(x=>({...x,key:placeKey(x)}));refresh()}).catch(()=>{});
